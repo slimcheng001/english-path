@@ -11,7 +11,7 @@
 
 - [x] 七天结构完整：Day 1—5 新课、Day 6 综合复习与迁移、Day 7 周测与反思。
 - [x] 每天有原创阅读材料，并明确标注非真题、非外刊。
-- [x] 每天列明 5 个核心新词；全周 25 个核心新词。
+- [x] 每天列明 5 个核心新词；全周 25 个核心新词，且已检查核心词在阅读正文中的自然出现（Day 1 consistency、Day 3 attention 均补入正文）。
 - [x] approach、evidence 按学习者初测结果列为旧词复现，不计入新核心词。
 - [x] 全局词表与课程核心新词一致：consistency、significant、routine、maintain、hesitate、mistake、disappointed、prove、provide、recognize、access、communicate、interrupt、attention、solution、expect、information、disappear、method、review、goal、connect、result、realistic、divide。
 - [x] Day 1—5 均包含知识讲解、教师示范、引导练习、独立检测和答案。
@@ -48,3 +48,5 @@
 ## 审核结论
 
 第一周课程包已达到“可以开始个人试学”的文档完整度，但尚不能标记 APPROVED。必须先由学习者完成一周，并根据学习记录复审难度、耗时、掌握情况和题目有效性。网站接入仍是独立任务，不因本次文档完善而自动完成。
+
+- 最后一次词汇嵌入检查：将 consistency 与 attention 自然补入对应阅读正文，避免核心词只出现在词表中。

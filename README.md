@@ -5,7 +5,9 @@ English Path 是一套长期、可迁移、可独立运行的个人英语学习�
 ## 项目文档
 
 - [课程总纲](curriculum/课程总纲.md)
-- [阶段一第 1 周课程包](curriculum/阶段一第1周-正式课程包.md)
+- [阶段一第 1 周课程包（v1.1 学习者试学版）](curriculum/阶段一第1周-正式课程包.md)
+- [阶段一第 1 周学习记录表](curriculum/阶段一第1周-学习记录表.md)
+- [第一周质量复核记录](curriculum/reviews/EP-S1-W01-质量复核记录.md)
 - [课程生产手册](curriculum/system/01-课程生产手册.md)
 - [标准课程模板](curriculum/system/02-标准课程模板.md)
 - [学习者能力档案](curriculum/system/03-学习者能力档案.md)
@@ -13,6 +15,7 @@ English Path 是一套长期、可迁移、可独立运行的个人英语学习�
 - [课程制作与上线进度总表](curriculum/system/05-课程进度总表.md)
 - [课程质量检查清单](curriculum/system/06-质量检查清单.md)
 - [AI 接续提示词](curriculum/system/07-AI接续提示词.md)
+- [DeepSeek 下一周课程生成提示词](curriculum/system/08-DeepSeek下一周课程生成提示词.md)
 
 ## 当前网站功能
 

@@ -59,3 +59,9 @@ python -m http.server 8000
 - [全局核心词汇总表](curriculum/vocabulary/核心词汇总表.md)：登记已正式教学的核心新词，供每周全历史去重。
 - [DeepSeek 下一周课程生成提示词](curriculum/system/08-DeepSeek下一周课程生成提示词.md)：供其他 AI 接续生产下一周课程。
 - 课程生产手册新增“核心词汇全局去重与递进规则”。每周核心新词必须查重；旧词可以复现，但不得重复计为新核心词。
+
+
+## API 接入与服务器维护
+
+- [DeepSeek API 接入与服务器安全维护手册](docs/DeepSeek_API接入与服务器安全维护手册.md)：包含官方 API 地址、English Path 后端接口约定、Node.js 示例、阿里云安全组、密钥保护、备份与维护清单。注意：这是配置指南，不代表后端已经部署。
+- [DeepSeek 下一周课程生成提示词](curriculum/system/08-DeepSeek下一周课程生成提示词.md)：根据历史课程和全局词汇表生成下一周课程。

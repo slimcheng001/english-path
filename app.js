@@ -1,0 +1,81 @@
+const KEY = "englishPath.v1";
+const initial = {
+  minutes: 0, completed: [], vocabulary: [
+    {word:"hesitate",pos:"verb",meaning:"犹豫；迟疑",phrase:"hesitate to do sth.",example:"She hesitated to ask for help.",status:"模糊",due:0},
+    {word:"significant",pos:"adjective",meaning:"重要的；显著的",phrase:"a significant change / difference",example:"Small changes can have a significant effect.",status:"陌生",due:0},
+    {word:"maintain",pos:"verb",meaning:"维持；保持；维护",phrase:"maintain a habit / relationship",example:"It takes effort to maintain a healthy habit.",status:"陌生",due:0},
+    {word:"approach",pos:"noun / verb",meaning:"方法；接近；处理",phrase:"an effective approach to learning",example:"We need a better approach to this problem.",status:"熟悉",due:0},
+    {word:"evidence",pos:"noun",meaning:"证据；根据",phrase:"evidence of / provide evidence",example:"There is evidence that practice improves memory.",status:"熟悉",due:0},
+    {word:"consistent",pos:"adjective",meaning:"持续的；始终如一的",phrase:"be consistent with / consistent practice",example:"Consistent practice is more useful than occasional effort.",status:"新学",due:0}
+  ],
+  errors: [], quizResults: [], lastStudy: null
+};
+let state = load();
+let currentView = "home";
+let activeArticle = "consistency";
+function load(){try{return {...structuredClone(initial),...JSON.parse(localStorage.getItem(KEY)||"{}")}}catch(e){return structuredClone(initial)}}
+function save(){localStorage.setItem(KEY,JSON.stringify(state));}
+function today(){return new Date().toLocaleDateString("zh-CN",{year:"numeric",month:"long",day:"numeric",weekday:"long"})}
+function toast(s){let t=document.getElementById("toast");t.textContent=s;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2200)}
+function go(view){currentView=view;document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));render()}
+document.getElementById("nav").addEventListener("click",e=>{let b=e.target.closest("[data-view]");if(b)go(b.dataset.view)});
+document.getElementById("today").textContent=today();
+document.getElementById("exportBtn").onclick=()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});let a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="english-path-learning-record.json";a.click();URL.revokeObjectURL(a.href);toast("学习档案已导出")};
+document.getElementById("importInput").onchange=e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{state={...structuredClone(initial),...JSON.parse(r.result)};save();render();toast("学习档案导入成功")}catch(err){toast("文件格式不正确")}};r.readAsText(f)};
+function shell(title,eyebrow="YOUR DAILY ENGLISH"){document.getElementById("pageTitle").textContent=title;document.getElementById("eyebrow").textContent=eyebrow}
+function cardMetric(label,value,sub,icon,percent){return `<div class="card"><div class="metric"><div><small>${label}</small><strong>${value}</strong></div><div class="metric-icon">${icon}</div></div><div class="progress"><span style="width:${percent}%"></span></div><div class="small muted" style="margin-top:8px">${sub}</div></div>`}
+function render(){if(currentView==="home")home();if(currentView==="articles")articles();if(currentView==="grammar")grammar();if(currentView==="practice")practice();if(currentView==="vocab")vocab();if(currentView==="records")records()}
+function home(){shell("学习首页");let learned=state.vocabulary.filter(v=>v.status==="掌握").length;let done=state.completed.length;document.getElementById("content").innerHTML=`
+<section class="hero"><div><div class="hero-kicker">YOUR PERSONAL ENGLISH JOURNEY</div><h2>每天积累一点，<br>把英语变成真正的能力。</h2><p>从文章理解词汇，从句子掌握语法，再通过阅读、听力和表达完成迁移。今天不求学得多，只求真正学会。</p><div style="margin-top:20px"><button class="primary" onclick="go('articles')">开始今日学习 →</button></div></div><div class="hero-stat"><strong>${state.minutes}</strong><span>累计学习分钟</span></div></section>
+<div class="section-head"><div><h2>学习概览</h2><p>你的学习数据会保存在当前浏览器中</p></div><span class="pill green">第一版已启用</span></div>
+<div class="grid-3">${cardMetric("已完成课程",done+" 项","完成课程后自动累计","✓",Math.min(100,done*12))}${cardMetric("已掌握词汇",learned+" 个","通过词汇复习更新状态","Aa",Math.min(100,learned*12))}${cardMetric("待复习词汇",dueWords().length+" 个","根据复习日期安排","↻",Math.min(100,dueWords().length*15))}</div>
+<div class="section-head"><div><h2>今日学习路径</h2><p>建议用时约 90 分钟，可按实际情况拆分</p></div></div>
+<div class="grid-2">
+<div class="card lesson-card"><div class="lesson-icon">▤</div><div style="flex:1"><span class="pill blue">30 分钟 · 词汇阅读</span><h3>文章：The Hidden Value of Consistency</h3><p>阅读文章，观察重点词汇在上下文中的含义与搭配。</p><button class="link-button" style="margin-top:12px;padding:0" onclick="openArticle()">进入文章 →</button></div></div>
+<div class="card lesson-card"><div class="lesson-icon">◇</div><div style="flex:1"><span class="pill">20 分钟 · 语法</span><h3>基础课：英语五大基本句型</h3><p>先理解主干结构，再进入从句与长难句分析。</p><button class="link-button" style="margin-top:12px;padding:0" onclick="go('grammar')">进入课堂 →</button></div></div>
+<div class="card lesson-card"><div class="lesson-icon">✎</div><div style="flex:1"><span class="pill">15 分钟 · 练习</span><h3>检查文章理解</h3><p>完成阅读理解与句子结构检测，记录错误类型。</p><button class="link-button" style="margin-top:12px;padding:0" onclick="go('practice')">开始练习 →</button></div></div>
+<div class="card lesson-card"><div class="lesson-icon">Aa</div><div style="flex:1"><span class="pill">15 分钟 · 复习</span><h3>词汇复习</h3><p>复习陌生词和模糊词，尝试在新语境中理解。</p><button class="link-button" style="margin-top:12px;padding:0" onclick="go('vocab')">复习词汇 →</button></div></div></div>
+<p class="source-note">课程说明：当前示例课程为定制原创教学内容，不是正式四级真题或外刊原文。听力音频与 AI 自动批改将在后续版本接入。</p>`}
+function openArticle(){activeArticle="consistency";go("articles")}
+const articleText=`<p class="lead">Many people believe that success depends on talent. However, daily habits often play a more significant role than natural ability.</p><p>When people begin learning something new, they usually feel excited. They may study for several hours and expect immediate results. But when progress becomes slow, some of them hesitate to continue.</p><p>A more effective approach is to build a small routine and maintain it over time. For example, reading one page every day may seem unimportant. Yet consistent effort can produce meaningful changes.</p><p>There is evidence that regular practice helps people remember information and develop useful skills. The key is not to work perfectly every day, but to return to the task after an occasional break.</p>`;
+function articles(){shell("文章课堂","READING & VOCABULARY");document.getElementById("content").innerHTML=`
+<div class="section-head" style="margin-top:8px"><div><h2>今日阅读</h2><p>原创定制 · 四级基础至标准四级过渡难度 · 约 180 词</p></div><span class="pill blue">原创材料</span></div>
+<div class="two-col"><div class="card"><div class="article">${articleText}</div><div class="source-note">来源：[原创] English Path 定制文章。非真题、非外刊。训练主题：持续学习与习惯。</div><button class="primary" style="margin-top:18px" onclick="complete('文章阅读')">标记完成</button></div>
+<div class="card"><h3 class="card-title">本篇重点词汇</h3><p class="muted small">先在句子里理解，再记忆搭配。</p><div class="vocab-list">
+${["significant|adj.|重要的；显著的|a significant role / change","hesitate|v.|犹豫；迟疑|hesitate to continue","approach|n./v.|方法；处理|an effective approach to","maintain|v.|维持；保持|maintain a routine","consistent|adj.|持续的；始终如一的|consistent effort","evidence|n.|证据；根据|There is evidence that...","immediate|adj.|立即的；即时的|immediate results","occasional|adj.|偶尔的|an occasional break"].map(x=>{let [w,p,m,ph]=x.split("|");return `<div class="vocab-row"><div><strong>${w}</strong> <span class="pill">${p}</span><p>${m}<br><b>${ph}</b></p></div><button class="secondary" onclick="addOrReview('${w}')">加入复习</button></div>`}).join("")}
+</div></div></div>
+<div class="section-head"><div><h2>阅读理解</h2><p>先独立回答，再查看解析</p></div><button class="link-button" onclick="go('practice')">去练习中心 →</button></div>
+<div class="card"><p class="card-title">阅读时请思考</p><ol class="small" style="line-height:2;color:#59657d"><li>作者认为成功只依赖天赋吗？</li><li>为什么有些人会停止学习？</li><li>文章用什么例子说明持续努力的价值？</li></ol></div>`}
+function grammar(){shell("语法课堂","GRAMMAR & SENTENCE STRUCTURE");document.getElementById("content").innerHTML=`
+<div class="section-head" style="margin-top:8px"><div><h2>第一课：英语五大基本句型</h2><p>先建立句子主干模型，再学习复杂结构</p></div><span class="pill green">基础课程</span></div>
+<div class="card">
+<div class="lesson-block"><h3>一、为什么先学基本句型？</h3><p>英语句子可以很长，但主干通常由主语、谓语以及必要的宾语或补语构成。长句分析不是从头到尾逐词翻译，而是先找出核心关系，再处理修饰成分。</p></div>
+<div class="lesson-block"><h3>二、五大基本句型</h3>
+<table class="table-like"><thead><tr><th>结构</th><th>含义</th><th>例句</th></tr></thead><tbody>
+<tr><td>S + V</td><td>主语 + 不及物动词</td><td>Birds fly.</td></tr>
+<tr><td>S + V + O</td><td>主语 + 谓语 + 宾语</td><td>She reads books.</td></tr>
+<tr><td>S + V + C</td><td>主语 + 系动词 + 表语</td><td>He looks tired.</td></tr>
+<tr><td>S + V + IO + DO</td><td>主语 + 谓语 + 间接宾语 + 直接宾语</td><td>She gave me a book.</td></tr>
+<tr><td>S + V + O + C</td><td>主语 + 谓语 + 宾语 + 宾补</td><td>They made him happy.</td></tr>
+</tbody></table><p class="small muted">S = 主语；V = 谓语动词；O = 宾语；C = 补语；IO = 间接宾语；DO = 直接宾语。</p></div>
+<div class="lesson-block"><h3>三、老师示范：先找主干</h3><div class="example"><b>She reads books every evening.</b><br>She = 主语（谁）<br>reads = 谓语（做什么）<br>books = 宾语（读什么）<br>every evening = 时间状语（什么时候）<br><b>主干：She reads books.</b><br>句型：S + V + O。</div><p>注意：every evening 不是主干必需成分。删掉它，句子仍然完整。</p></div>
+<div class="lesson-block"><h3>四、分析时的通用顺序</h3><ol><li>先找句子中表达动作或状态的谓语。</li><li>问“谁/什么”发出动作，找到主语。</li><li>检查动词后面是否需要宾语或补语。</li><li>最后识别时间、地点、原因等修饰信息。</li></ol></div>
+<div class="lesson-block"><h3>五、重要提醒：不要把所有动词都当成谓语</h3><p>一个简单句通常只有一个限定谓语；复杂句中可能有多个分句，因此会有多个限定谓语。后续我们会专门学习非谓语动词与从句。</p></div>
+<button class="primary" onclick="complete('五大基本句型教学')">完成本课学习</button>
+</div>
+<p class="source-note">教学依据：英语基础句法教学框架。当前为原创讲解示例；后续将逐课增加例句、变体和检测。</p>`}
+const qs=[
+ {q:"文章认为，成功通常不仅取决于什么？",opts:["自然天赋","日常习惯","考试成绩","运气"],a:1,why:"文章第一段对比 talent 与 daily habits，指出日常习惯往往发挥更重要的作用。"},
+ {q:"为什么有些人开始学习一段时间后会犹豫？",opts:["他们没有时间吃饭","他们不喜欢所有知识","进步变慢，短期看不到结果","他们已经完全掌握"],a:2,why:"第二段说明，当进步变慢时，有些人会 hesitate to continue。"},
+ {q:"文章建议采用什么方法？",opts:["每天学习很多小时","等待动力出现","建立小而稳定的日常习惯","只在考试前学习"],a:2,why:"第三段明确提出 build a small routine and maintain it over time。"},
+ {q:"句子“She reads books every evening.”属于哪种基本句型？",opts:["S + V","S + V + O","S + V + C","S + V + IO + DO"],a:1,why:"She 是主语，reads 是谓语，books 是宾语；every evening 是时间状语。"}
+];
+function practice(){shell("练习中心","PRACTICE & FEEDBACK");document.getElementById("content").innerHTML=`<div class="section-head" style="margin-top:8px"><div><h2>第一组：文章理解与基础句型</h2><p>共 ${qs.length} 题 · 建议先不查看文章，独立作答</p></div><span class="pill blue">学习检测</span></div><form class="card" id="quiz">${qs.map((q,i)=>`<div class="question"><h3>${i+1}. ${q.q}</h3>${q.opts.map((o,j)=>`<label class="option"><input type="radio" name="q${i}" value="${j}" required>${o}</label>`).join("")}<div id="fb${i}"></div></div>`).join("")}<button class="primary" style="margin-top:18px" type="submit">提交并查看详细解析</button></form>`;document.getElementById("quiz").onsubmit=e=>{e.preventDefault();let score=0;qs.forEach((q,i)=>{let v=Number(new FormData(e.target).get("q"+i));let ok=v===q.a;if(ok)score++;document.getElementById("fb"+i).innerHTML=`<div class="feedback ${ok?"good":"bad"}"><b>${ok?"回答正确":"需要修正"}</b> · 正确答案：${q.opts[q.a]}<br>${q.why}</div>`;if(!ok)state.errors.push({date:new Date().toISOString(),type:i===3?"句型识别":"阅读理解",question:q.q,answer:q.opts[v],correct:q.opts[q.a]})});state.quizResults.push({date:new Date().toISOString(),score,total:qs.length});save();toast(`本次得分：${score}/${qs.length}`);};}
+function dueWords(){let now=Date.now();return state.vocabulary.filter(v=>!v.due||v.due<=now)}
+function vocab(){shell("词汇复习","VOCABULARY REVIEW");let list=state.vocabulary;document.getElementById("content").innerHTML=`<div class="section-head" style="margin-top:8px"><div><h2>你的文章词汇库</h2><p>根据语境、搭配和掌握程度安排复习，不做孤立词表记忆</p></div><span class="pill blue">${dueWords().length} 个待复习</span></div><div class="card"><div class="vocab-list">${list.map((v,i)=>`<div class="vocab-row"><div><strong>${v.word}</strong> <span class="pill">${v.pos}</span> <span class="pill ${v.status==="掌握"?"green":"blue"}">${v.status}</span><p>${v.meaning}<br><b>${v.phrase}</b><br><i>${v.example}</i></p></div><div class="vocab-actions"><button onclick="markWord(${i},'模糊')">仍模糊</button><button onclick="markWord(${i},'熟悉')">熟悉</button><button onclick="markWord(${i},'掌握')">掌握</button></div></div>`).join("")}</div></div><p class="source-note">标记“掌握”会将下次复习安排在较远日期；“仍模糊”会更快再次出现。当前复习算法为简化版，后续可升级。</p>`}
+function markWord(i,s){let v=state.vocabulary[i];v.status=s;let days=s==="掌握"?7:s==="熟悉"?2:1;v.due=Date.now()+days*86400000;save();vocab();toast(`${v.word}：已标记为${s}`)}
+function addOrReview(word){let v=state.vocabulary.find(x=>x.word===word);if(v){v.due=0;save();toast(`${word} 已加入待复习`)}else toast("词汇条目稍后加入词库")}
+function complete(name){if(!state.completed.includes(name))state.completed.push(name);state.lastStudy=new Date().toISOString();save();toast("已记录完成："+name);if(currentView==="home")home()}
+function records(){shell("学习档案","YOUR LEARNING RECORD");let latest=state.quizResults.slice(-5).reverse();document.getElementById("content").innerHTML=`<div class="section-head" style="margin-top:8px"><div><h2>个人学习记录</h2><p>第一版采用本地存储，建议定期导出备份</p></div><button class="primary" onclick="document.getElementById('exportBtn').click()">导出档案</button></div><div class="grid-3">${cardMetric("累计学习分钟",state.minutes,"后续可增加计时器","◷",Math.min(100,state.minutes/9))}${cardMetric("完成课程",state.completed.length,"包括文章和语法课程","✓",Math.min(100,state.completed.length*12))}${cardMetric("错误记录",state.errors.length,"用于确定后续教学重点","!",Math.min(100,state.errors.length*10))}</div><div class="section-head"><div><h2>最近测验</h2><p>正确率会随着新测试逐步形成趋势</p></div></div><div class="card">${latest.length?latest.map(r=>`<div class="record-row"><span>${new Date(r.date).toLocaleString("zh-CN")}</span><b>${r.score}/${r.total}</b></div>`).join(""):'<div class="empty">还没有测验记录。完成练习后会显示在这里。</div>'}</div><div class="section-head"><div><h2>错误档案</h2><p>错题是调整教学的依据</p></div></div><div class="card">${state.errors.length?state.errors.slice(-8).reverse().map(e=>`<div class="record-row"><span><b>${e.type}</b><br><span class="muted">${e.question}</span></span><span class="muted">正确：${e.correct}</span></div>`).join(""):'<div class="empty">暂时没有错误记录。完成练习后，错误会自动归档。</div>'}</div>`}
+if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});
+render();

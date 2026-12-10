@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#172554">
+  <meta name="description" content="个人英语训练平台：文章词汇、语法拆句、阅读练习与学习档案">
+  <title>English Path｜个人英语训练</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark">E</div><div><strong>English Path</strong><small>个人英语训练系统</small></div></div>
+      <div class="side-label">学习空间</div>
+      <nav id="nav">
+        <button class="nav-item active" data-view="home"><span>⌂</span>学习首页</button>
+        <button class="nav-item" data-view="articles"><span>▤</span>文章课堂</button>
+        <button class="nav-item" data-view="grammar"><span>◇</span>语法课堂</button>
+        <button class="nav-item" data-view="practice"><span>✎</span>练习中心</button>
+        <button class="nav-item" data-view="vocab"><span>Aa</span>词汇复习</button>
+        <button class="nav-item" data-view="records"><span>▥</span>学习档案</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="local-note"><span class="dot"></span><div><b>本地学习模式</b><small>记录保存在当前设备</small></div></div>
+        <button class="text-button" id="exportBtn">导出学习档案 ↓</button>
+        <label class="text-button import-label">导入学习档案 ↑<input type="file" id="importInput" accept="application/json"></label>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div><div class="eyebrow" id="eyebrow">YOUR DAILY ENGLISH</div><h1 id="pageTitle">学习首页</h1></div>
+        <div class="top-actions"><span class="date-chip" id="today"></span><button class="avatar" title="个人学习空间">E</button></div>
+      </header>
+      <div id="content" class="content"></div>
+      <footer>English Path · 第一版课程系统 <span>学习数据仅保存在当前浏览器</span></footer>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>

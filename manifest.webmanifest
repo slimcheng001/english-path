@@ -3,7 +3,7 @@
   "short_name": "English Path",
   "lang": "zh-CN",
   "dir": "ltr",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f5f7fb",

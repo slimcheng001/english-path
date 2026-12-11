@@ -4,8 +4,8 @@
   let weekError = "";
   let selectedDay = 0;
   const dayTitles = [
-    "Building Consistency","Understanding Mistakes","Learning from Others",
-    "Remembering Information","Working Toward a Goal","Weekly Review and Transfer",
+    "Building Consistency","Learning from Mistakes","The Cost of Distraction",
+    "How Memory Works","Working Toward a Goal","Weekly Review and Transfer",
     "Weekly Test and Reflection"
   ];
   const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");

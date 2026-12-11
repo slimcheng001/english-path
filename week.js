@@ -3,12 +3,8 @@
   let weekText = "";
   let weekError = "";
   let selectedDay = 0;
-  const dayTitles = [
-    "Building Consistency","Learning from Mistakes","The Cost of Distraction",
-    "How Memory Works","Working Toward a Goal","Weekly Review and Transfer",
-    "Weekly Test and Reflection"
-  ];
-  const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  let loading = false;
+  const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
   function inline(s){
     return esc(s).replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>")
       .replace(/\*(.+?)\*/g,"<em>$1</em>").replace(/`([^`]+)`/g,"<code>$1</code>");
@@ -50,12 +46,13 @@
   }
   function openDay(n){selectedDay=n;currentView="week";renderWeek();}
   function renderWeek(){
-    const nav=document.querySelector('[data-view="week"]');
+    if(currentView!=="week")return;
     document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view==="week"));
     const days=getDays();const done=doneSet();
     shell("第一周课程","WEEK 01 · DAILY CURRICULUM");
     if(!weekText){
-      document.getElementById("content").innerHTML='<div class="card"><h2>正在载入第一周课程…</h2><p class="muted">课程内容来自仓库中的 v1.1 正式课程包。</p>'+(weekError?'<p>'+esc(weekError)+'</p><button class="secondary" onclick="EnglishWeek.load()">重新载入</button>':'')+'</div>';
+      const retry = weekError ? '<p>'+esc(weekError)+'</p><button class="secondary" onclick="EnglishWeek.load()">重新载入</button>' : '<p class="muted">正在读取仓库中的课程文件…</p>';
+      document.getElementById("content").innerHTML='<div class="card"><h2>'+(weekError?"课程载入失败":"正在载入第一周课程…")+'</h2><p class="muted">课程内容来自仓库中的 v1.1 正式课程包。</p>'+retry+'</div>';
       return;
     }
     if(selectedDay){
@@ -63,7 +60,7 @@
       if(!d){selectedDay=0;return renderWeek();}
       document.getElementById("content").innerHTML=
         '<button class="back" onclick="EnglishWeek.home()">← 返回七天总览</button>'+
-        '<div class="section-head"><div><h2>Day '+d.day+'｜'+esc(dayTitles[d.day-1])+'</h2><p>建议按课程包顺序完成当天任务，约 90 分钟。</p></div><span class="pill '+(done.includes(d.day)?'green':'blue')+'">'+(done.includes(d.day)?'已完成':'学习中')+'</span></div>'+
+        '<div class="section-head"><div><h2>Day '+d.day+'｜'+esc(d.title)+'</h2><p>建议按课程包顺序完成当天任务，约 90 分钟。</p></div><span class="pill '+(done.includes(d.day)?'green':'blue')+'">'+(done.includes(d.day)?'已完成':'学习中')+'</span></div>'+
         '<div class="card week-lesson">'+markdown(d.body)+'</div>'+
         '<div class="week-controls"><button class="secondary" '+(d.day===1?'disabled':'')+' onclick="EnglishWeek.open('+(d.day-1)+')">← 前一天</button><button class="primary" onclick="EnglishWeek.done('+d.day+')">'+(done.includes(d.day)?'重新标记完成':'标记当天完成')+'</button><button class="secondary" '+(d.day===7?'disabled':'')+' onclick="EnglishWeek.open('+(d.day+1)+')">下一天 →</button></div>';
       return;
@@ -71,14 +68,28 @@
     document.getElementById("content").innerHTML=
       '<section class="hero"><div><div class="hero-kicker">YOUR FIRST WEEK</div><h2>第一周：从建立习惯到独立迁移</h2><p>七天课程已经接入。每天进入对应课堂，完成阅读、词汇、语法、听力、口语与练习。Day 6 做迁移，Day 7 完成周测。</p></div><div class="hero-stat"><strong>'+done.length+'/7</strong><span>已完成天数</span></div></section>'+
       '<div class="section-head"><div><h2>七天学习安排</h2><p>建议每天约 90 分钟；进度保存在当前设备浏览器。</p></div><span class="pill blue">课程 v1.1</span></div>'+
-      '<div class="week-grid">'+days.map(d=>'<article class="card week-day"><div class="week-day-top"><span class="pill '+(done.includes(d.day)?'green':'blue')+'">DAY '+d.day+'</span><span class="muted small">'+(done.includes(d.day)?'已完成':'待学习')+'</span></div><h3>'+esc(dayTitles[d.day-1])+'</h3><p>'+esc(d.title)+'</p><button class="primary" onclick="EnglishWeek.open('+d.day+')">进入 Day '+d.day+' →</button></article>').join("")+'</div>'+
+      '<div class="week-grid">'+days.map(d=>'<article class="card week-day"><div class="week-day-top"><span class="pill '+(done.includes(d.day)?'green':'blue')+'">DAY '+d.day+'</span><span class="muted small">'+(done.includes(d.day)?'已完成':'待学习')+'</span></div><h3>'+esc(d.title)+'</h3><button class="primary" onclick="EnglishWeek.open('+d.day+')">进入 Day '+d.day+' →</button></article>').join("")+'</div>'+
       '<p class="source-note">课程来源：English Path《阶段一第1周-正式课程包》v1.1 学习者试学版。课程正文从仓库课程文件读取；学习进度仅保存在本机浏览器，不会自动同步到其他设备。</p>';
   }
   async function load(){
-    try{const r=await fetch(COURSE_URL,{cache:"no-store"});if(!r.ok)throw new Error("课程文件读取失败（HTTP "+r.status+"）");weekText=await r.text();if(getDays().length!==7)throw new Error("课程文件未识别出完整的 Day 1—Day 7");weekError="";renderWeek();}
-    catch(e){weekError=e.message;renderWeek();}
+    if(loading)return;
+    loading=true;
+    try{
+      const r=await fetch(COURSE_URL,{cache:"no-store"});
+      if(!r.ok)throw new Error("课程文件读取失败（HTTP "+r.status+"）");
+      const text=await r.text();
+      weekText=text;
+      if(getDays().length!==7)throw new Error("课程文件未识别出完整的 Day 1—Day 7");
+      weekError="";
+    }catch(e){
+      weekText="";
+      weekError=e.message||"课程文件读取失败";
+    }finally{
+      loading=false;
+    }
+    renderWeek();
   }
-  function home(){selectedDay=0;renderWeek();}
+  function home(){selectedDay=0;currentView="week";renderWeek();}
   function addNav(){
     const nav=document.getElementById("nav");if(!nav||nav.querySelector('[data-view="week"]'))return;
     const b=document.createElement("button");b.className="nav-item";b.dataset.view="week";b.innerHTML="<span>▦</span>第一周课程";
@@ -89,6 +100,12 @@
   const originalRender=window.render;
   window.render=function(){if(currentView==="week"){renderWeek();return;}originalRender();};
   const originalGo=window.go;
-  window.go=function(view){if(view==="week"){currentView="week";selectedDay=0;load();return;}originalGo(view);};
-  load();
+  window.go=function(view){
+    if(view==="week"){
+      currentView="week";selectedDay=0;renderWeek();
+      if(!weekText&&!loading)load();
+      return;
+    }
+    originalGo(view);
+  };
 })();

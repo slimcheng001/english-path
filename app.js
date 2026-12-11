@@ -8,7 +8,7 @@ const initial = {
     {word:"evidence",pos:"noun",meaning:"证据；根据",phrase:"evidence of / provide evidence",example:"There is evidence that practice improves memory.",status:"熟悉",due:0},
     {word:"consistent",pos:"adjective",meaning:"持续的；始终如一的",phrase:"be consistent with / consistent practice",example:"Consistent practice is more useful than occasional effort.",status:"新学",due:0}
   ],
-  errors: [], quizResults: [], lastStudy: null, courseProgress: {}
+  errors: [], quizResults: [], lastStudy: null, courseProgress: {}, weeklyReports: []
 };
 let state = load();
 let currentView = "home";
@@ -51,6 +51,12 @@ function sanitizeImport(raw){
     const days=Array.isArray(value?.days)?[...new Set(value.days.map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=7))].sort((a,b)=>a-b):[];
     out.courseProgress[courseId]={days,updatedAt:typeof value?.updatedAt==="string"?value.updatedAt:null,version:Number.isFinite(value?.version)?value.version:null};
   }
+  out.weeklyReports=Array.isArray(raw.weeklyReports)
+    ? raw.weeklyReports
+        .filter(r=>r&&typeof r==="object"&&Number.isInteger(r.week)&&r.week>=1&&r.week<=52&&r.payload&&typeof r.payload==="object")
+        .map(r=>({week:r.week,payload:r.payload,createdAt:typeof r.createdAt==="string"?r.createdAt:null}))
+        .slice(-20)
+    : [];
   return out;
 }
 function today(){return new Date().toLocaleDateString("zh-CN",{year:"numeric",month:"long",day:"numeric",weekday:"long"})}
@@ -141,15 +147,19 @@ async function submitWeekly(){const cfg=cloudCfg();if(!cfg.token){toast("请先�
  const week=number("wkWeek",0);if(!Number.isInteger(week)||week<1||week>52){toast("周次必须是 1—52");return}
  const minutes=number("wkMinutes",0);const score=number("wkScore",0);const total=number("wkTotal",100);
  const payload={actualStudyMinutes:Math.max(0,Math.floor(minutes)),quiz:{score:Math.max(0,Math.floor(score)),total:Math.max(1,Math.floor(total))},learnerFeedback:{difficultWords:text("wkWords").split(/[,，;；\s]+/).filter(Boolean).slice(0,30),grammarProblems:text("wkGrammar"),readingDifficulty:text("wkReading"),listeningDifficulty:text("wkListening"),speakingFeedback:text("wkSpeaking")}};
- try{await cloudRequest("POST","/api/progress/weekly",{week,payload},cfg.token);cloudPersist({lastWeekReport:week});toast("已提交第 "+week+" 周学习反馈");loadWeeklyReports()}catch(e){toast("提交失败："+e.message)}}
-async function loadWeeklyReports(){const cfg=cloudCfg();const list=document.getElementById("weeklyList");if(!list)return;if(!cfg.token){list.innerHTML="";return}
- try{const data=await cloudRequest("GET","/api/progress/weekly",null,cfg.token);const rows=(data.reports||[]).slice(0,6);list.innerHTML=rows.length?rows.map(r=>{const p=r.payload||{};const quiz=p.quiz||{};return `<div class="record-row"><span><b>第 ${r.week} 周</b><br><span class="muted small">${esc(new Date(r.createdAt).toLocaleString("zh-CN"))}</span></span><span class="muted">得分 ${quiz.score??"—"}/${quiz.total??"—"} · ${p.actualStudyMinutes??"—"} 分钟</span></div>`}).join(""):'<div class="empty">还没有周反馈记录。</div>'}catch(e){list.innerHTML=`<p class="muted small">读取记录失败：${esc(e.message)}</p>`}}
+ try{await cloudRequest("POST","/api/progress/weekly",{week,payload},cfg.token);const entry={week,payload,createdAt:new Date().toISOString()};state.weeklyReports=[...(Array.isArray(state.weeklyReports)?state.weeklyReports:[]),entry].slice(-20);save();cloudPersist({lastWeekReport:week});toast("已提交第 "+week+" 周学习反馈");loadWeeklyReports()}catch(e){toast("提交失败："+e.message)}}
+function weeklyRows(rows){const list=(rows||[]).slice().sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))).slice(0,6);return list.length?list.map(r=>{const p=r.payload||{};const quiz=p.quiz||{};const when=r.createdAt?new Date(r.createdAt).toLocaleString("zh-CN"):"本机记录";return `<div class="record-row"><span><b>第 ${r.week} 周</b><br><span class="muted small">${esc(when)}</span></span><span class="muted">得分 ${quiz.score??"—"}/${quiz.total??"—"} · ${p.actualStudyMinutes??"—"} 分钟</span></div>`}).join(""):'<div class="empty">还没有周反馈记录。</div>'}
+async function loadWeeklyReports(){const cfg=cloudCfg();const list=document.getElementById("weeklyList");if(!list)return;const local=Array.isArray(state.weeklyReports)?state.weeklyReports:[];
+ if(!cfg.token){list.innerHTML=local.length?weeklyRows(local):'<p class="muted small">登录后端后可提交与查看周反馈。</p>';return}
+ try{const data=await cloudRequest("GET","/api/progress/weekly",null,cfg.token);const merged=[...local];let added=false;for(const r of data.reports||[]){if(!merged.some(m=>m.week===r.week&&String(m.createdAt||"")===String(r.createdAt||""))){merged.push({week:r.week,payload:r.payload,createdAt:r.createdAt});added=true}}if(added){state.weeklyReports=merged.slice(-20);save()}list.innerHTML=weeklyRows(merged)}catch(e){list.innerHTML=(local.length?weeklyRows(local):"")+`<p class="muted small">读取服务器记录失败：${esc(e.message)}</p>`}}
 function cloudToggleAuto(checked){cloudPersist({autoSync:Boolean(checked)});toast(checked?"已开启自动同步":"已关闭自动同步");renderCloud()}
 const originalSave=save;
 let autoSyncTimer=null;
 save=function(){originalSave();const cfg=cloudCfg();if(cfg.token&&cfg.autoSync){clearTimeout(autoSyncTimer);autoSyncTimer=setTimeout(()=>{cloudPushSilent()},8000)}}
 async function cloudPushSilent(){const cfg=cloudCfg();if(!cfg.token)return;try{const data=await cloudRequest("PUT","/api/progress",{payload:state,baseRevision:cfg.revision??null},cfg.token);cloudPersist({revision:data.revision,conflict:null});if(currentView==="records")renderCloud()}catch(e){if(e.status===409&&e.data&&e.data.details){cloudPersist({conflict:{serverRevision:e.data.details.currentRevision,at:new Date().toISOString()}});if(currentView==="records")renderCloud();toast("自动同步冲突：云端 revision "+e.data.details.currentRevision+"，请选择覆盖方向")}}}
 async function cloudForcePush(){const cfg=cloudCfg();if(!cfg.token){toast("请先登录");return}try{const data=await cloudRequest("PUT","/api/progress",{payload:state},cfg.token);cloudPersist({revision:data.revision,conflict:null});toast("已用本机数据覆盖云端（revision "+data.revision+"）");renderCloud()}catch(e){toast("覆盖失败："+e.message)}}
-function records(){recordsBase();const content=document.getElementById("content");if(!content)return;content.insertAdjacentHTML("beforeend",cloudMarkup());content.insertAdjacentHTML("beforeend",weeklyMarkup());renderCloud();renderWeekly()}
-if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});
+function progressMarkup(){const map=state.courseProgress&&typeof state.courseProgress==="object"?state.courseProgress:{};const entries=Object.entries(map).filter(([,v])=>Array.isArray(v?.days)&&v.days.length);const rows=entries.length?entries.sort((a,b)=>a[0].localeCompare(b[0])).map(([id,v])=>`<div class="record-row"><span><b>${esc(id)}</b><br><span class="muted small">${esc(v.updatedAt?new Date(v.updatedAt).toLocaleString("zh-CN"):"")}</span></span><span class="muted">${v.days.length}/7 天</span></div>`).join(""):'<div class="empty">还没有课程完成记录。到「课程库」或「第一周课程」里标记完成。</div>';return `<div class="card" style="margin-top:12px"><h3 class="card-title">课程学习进度</h3>${rows}</div>`}
+function records(){recordsBase();const content=document.getElementById("content");if(!content)return;content.insertAdjacentHTML("beforeend",cloudMarkup());content.insertAdjacentHTML("beforeend",weeklyMarkup());content.insertAdjacentHTML("beforeend",progressMarkup());renderCloud();renderWeekly()}
+function showUpdateBanner(){if(document.getElementById("updateBanner"))return;const el=document.createElement("div");el.id="updateBanner";el.className="toast show";el.style.top="18px";el.style.bottom="auto";el.style.cursor="pointer";el.textContent="发现新版本，点此刷新";el.onclick=()=>{try{navigator.serviceWorker.getRegistration().then(r=>{if(r&&r.waiting)r.waiting.postMessage({type:"SKIP_WAITING"});setTimeout(()=>location.reload(),400)}).catch(()=>location.reload())}catch(e){location.reload()}};document.body.appendChild(el)}
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){navigator.serviceWorker.register("./sw.js").then(registration=>{const notify=()=>showUpdateBanner();if(registration.waiting&&navigator.serviceWorker.controller)notify();registration.addEventListener("updatefound",()=>{const worker=registration.installing;if(!worker)return;worker.addEventListener("statechange",()=>{if(worker.state==="installed"&&navigator.serviceWorker.controller)notify()})});setInterval(()=>{registration.update().catch(()=>{})},3600000)}).catch(()=>{});}
 render();

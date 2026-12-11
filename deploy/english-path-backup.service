@@ -1,0 +1,9 @@
+[Unit]
+Description=English Path daily database backup
+
+[Service]
+Type=oneshot
+User=englishpath
+Group=englishpath
+EnvironmentFile=/etc/english-path/english-path.env
+ExecStart=/opt/english-path/deploy/backup.sh

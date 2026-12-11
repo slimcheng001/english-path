@@ -42,6 +42,12 @@
   function markDay(n){
     state.weekCompleted=doneSet();
     if(!state.weekCompleted.includes(n))state.weekCompleted.push(n);
+    // 与「课程库」使用同一套进度结构，避免同一门课出现两套进度。
+    if(!state.courseProgress||typeof state.courseProgress!=="object")state.courseProgress={};
+    const entry=state.courseProgress["EP-S1-W01"]||{days:[]};
+    const days=new Set(Array.isArray(entry.days)?entry.days:[]);
+    days.add(n);
+    state.courseProgress["EP-S1-W01"]={days:[...days].sort((a,b)=>a-b),updatedAt:new Date().toISOString(),version:null};
     state.lastStudy=new Date().toISOString();save();toast("Day "+n+" 已标记完成");renderWeek();
   }
   function openDay(n){selectedDay=n;currentView="week";renderWeek();}

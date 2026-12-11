@@ -304,10 +304,13 @@
       .map((row) => `<li><b>${esc(row.word)}</b>（${esc(row.status)}）${esc(row.reason || "")}</li>`)
       .join("");
     const preview = esc(String(draft.markdown || "").slice(0, 4000));
+    const fullPreview = String(draft.markdown || "")
+      ? `<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">展开完整课程渲染预览（${String(draft.markdown || "").length} 字符）</summary><div class="card week-lesson" style="margin-top:10px">${EnglishWeek.markdown(String(draft.markdown || ""))}</div></details>`
+      : "";
     const canRevise = ["REVIEW", "NEEDS_REVISION"].includes(draft.status);
     const revisions = Array.isArray(audit.revisions) ? audit.revisions : [];
     const reviseCard = canRevise
-      ? `<div class="card" style="margin-top:12px"><h3 class="card-title">按审核意见修订</h3><p class="muted small">修订会重新调用模型生成整份课程（计入每日调用预算），修订后需要你重新审核，不会自动发布。</p><label class="small">审核意见（至少 5 个字）<textarea id="reviseFeedback" rows="3" style="width:100%;margin-top:6px;padding:9px 11px;border:1px solid var(--line);border-radius:9px"></textarea></label><div style="margin-top:10px"><button class="primary" onclick="EnglishHub.revise()">按意见重新生成</button></div>${revisions.length ? `<div style="margin-top:12px"><p class="small"><b>修订记录</b></p>${revisions.slice(-5).map((item) => `<p class="muted small">${esc(new Date(item.at).toLocaleString("zh-CN"))} · ${esc(item.status)} · 结构问题 ${item.errors} / 词汇冲突 ${item.conflicts}｜${esc(item.feedback)}</p>`).join("")}</div>` : ""}</div>`
+      ? `<div class="card" style="margin-top:12px"><h3 class="card-title">按审核意见修订（剩余 ${Math.max(0, 6 - draft.revision)} 次）</h3><p class="muted small">修订会重新调用模型生成整份课程（计入每日调用预算），修订后需要你重新审核，不会自动发布。</p><label class="small">审核意见（至少 5 个字）<textarea id="reviseFeedback" rows="3" style="width:100%;margin-top:6px;padding:9px 11px;border:1px solid var(--line);border-radius:9px"></textarea></label><div style="margin-top:10px"><button class="primary" onclick="EnglishHub.revise()">按意见重新生成</button></div>${revisions.length ? `<div style="margin-top:12px"><p class="small"><b>修订记录</b></p>${revisions.slice(-5).map((item) => `<p class="muted small">${esc(new Date(item.at).toLocaleString("zh-CN"))} · ${esc(item.status)} · 结构问题 ${item.errors} / 词汇冲突 ${item.conflicts}｜${esc(item.feedback)}</p>`).join("")}</div>` : ""}</div>`
       : "";
     const actions = [];
     if (canApprove) actions.push('<button class="primary" onclick="EnglishHub.approve()">批准这份草稿</button>');
@@ -325,7 +328,8 @@
       `<div class="card"><h3 class="card-title">质量检查</h3><p>结构校验：${validation.ok ? '<b style="color:#18865c">通过</b>' : '<b style="color:#b42318">未通过</b>'}　词汇去重：新词 ${dedupe.byStatus?.NEW ?? 0}，重复 ${dedupe.byStatus?.DUPLICATE ?? 0}，词族冲突 ${dedupe.byStatus?.FAMILY_CONFLICT ?? 0}</p>${errorList ? `<p class="small"><b>结构问题：</b></p><ul class="small">${errorList}</ul>` : ""}${conflictList ? `<p class="small"><b>词汇冲突：</b></p><ul class="small">${conflictList}</ul>` : ""}<p class="muted small">AI 生成内容必须人工审核；发布后生成不可变版本，可回滚。</p></div>` +
       `<div class="card" style="margin-top:12px"><div style="display:flex;gap:8px;flex-wrap:wrap">${actions.join("") || '<span class="muted small">当前状态没有可执行操作。</span>'}</div></div>` +
       reviseCard +
-      `<div class="section-head"><div><h2>课程正文预览</h2><p>仅预览前 4000 字符；完整内容在发布后由课程库读取</p></div></div><pre class="draft-preview" style="max-height:420px;overflow:auto;white-space:pre-wrap;background:#f7f9fc;border:1px solid var(--line);border-radius:10px;padding:14px;font-size:12px;line-height:1.7">${preview}</pre>`;
+      `<div class="section-head"><div><h2>课程正文预览</h2><p>下方可展开完整渲染预览；发布后由课程库读取</p></div></div><pre class="draft-preview" style="max-height:300px;overflow:auto;white-space:pre-wrap;background:#f7f9fc;border:1px solid var(--line);border-radius:10px;padding:14px;font-size:12px;line-height:1.7">${preview}</pre>` +
+      fullPreview;
   }
 
   async function approve() {

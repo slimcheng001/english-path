@@ -2,7 +2,7 @@
   const COURSE_URL = "./curriculum/%E9%98%B6%E6%AE%B5%E4%B8%80%E7%AC%AC1%E5%91%A8-%E6%AD%A3%E5%BC%8F%E8%AF%BE%E7%A8%8B%E5%8C%85.md";
   let weekText = "";
   let weekError = "";
-  let selectedDay = 1;
+  let selectedDay = 0;
   const dayTitles = [
     "Building Consistency","Understanding Mistakes","Learning from Others",
     "Remembering Information","Working Toward a Goal","Weekly Review and Transfer",
@@ -83,7 +83,6 @@
     const nav=document.getElementById("nav");if(!nav||nav.querySelector('[data-view="week"]'))return;
     const b=document.createElement("button");b.className="nav-item";b.dataset.view="week";b.innerHTML="<span>▦</span>第一周课程";
     nav.appendChild(b);
-    nav.addEventListener("click",e=>{const hit=e.target.closest('[data-view="week"]');if(hit){e.preventDefault();selectedDay=0;load();}});
   }
   window.EnglishWeek={home,open:openDay,done:markDay,load};
   addNav();

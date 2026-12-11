@@ -17,6 +17,8 @@ English Path 是一套长期、可迁移、可独立运行的个人英语学习�
 - [课程制作与上线进度总表](curriculum/system/05-课程进度总表.md)
 - [课程质量检查清单](curriculum/system/06-质量检查清单.md)
 - [AI 接续提示词](curriculum/system/07-AI接续提示词.md)
+- [跨模型接续与 DeepSeek Harness 开发手册](docs/AI接续与DeepSeek-Harness开发手册.md)
+- [仓库级 AI 编程代理规则（AGENTS.md）](AGENTS.md)
 - [DeepSeek 下一周课程生成提示词](curriculum/system/08-DeepSeek下一周课程生成提示词.md)
 
 ## 当前网站功能
@@ -69,7 +71,8 @@ python -m http.server 8000
 
 ## API 接入与服务器维护
 
-- [AI 自动生成课程与网页发布设计](docs/AI课程自动生成与网页发布设计.md)：明确未来由 DeepSeek/可替换模型读取学习数据、生成下一周课程、网页预览审核并直接发布；当前为目标设计，后端尚未部署。
+- [AI 自动生成课程与网页发布设计](docs/AI课程自动生成与网页发布设计.md)
+- [跨模型接续与 DeepSeek Harness 开发手册](docs/AI接续与DeepSeek-Harness开发手册.md)：明确未来由 DeepSeek/可替换模型读取学习数据、生成下一周课程、网页预览审核并直接发布；当前为目标设计，后端尚未部署。
 
 - [DeepSeek API 接入与服务器安全维护手册](docs/DeepSeek_API接入与服务器安全维护手册.md)：包含官方 API 地址、English Path 后端接口约定、Node.js 示例、阿里云安全组、密钥保护、备份与维护清单。注意：这是配置指南，不代表后端已经部署。
 - [DeepSeek 下一周课程生成提示词](curriculum/system/08-DeepSeek下一周课程生成提示词.md)：根据历史课程和全局词汇表生成下一周课程。

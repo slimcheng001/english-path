@@ -230,7 +230,7 @@ export function createApp({ db, config, provider }) {
     if (week !== undefined && (!Number.isInteger(week) || week < 1 || week > 52)) {
       throw new HttpError(400, "invalid_week", "week 必须是 1—52 的整数");
     }
-    const result = await generateDraft({ db, config, provider, week, actor: user.email });
+    const result = await generateDraft({ db, config, provider, week, actor: user.email, userId: user.id });
     return { status: 201, body: { ok: true, ...result } };
   });
 
@@ -250,7 +250,8 @@ export function createApp({ db, config, provider }) {
       provider,
       draftId: params.id,
       feedback: String(body.feedback || ""),
-      actor: user.email
+      actor: user.email,
+      userId: user.id
     });
     return { body: { ok: true, ...result } };
   });

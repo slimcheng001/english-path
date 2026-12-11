@@ -95,7 +95,7 @@ export function nextWeekNumber(db, snapshot) {
   return maxKnown + 1;
 }
 
-export function buildGenerationPrompt({ snapshot, week, courseId, feedback = "", previous = null }) {
+export function buildGenerationPrompt({ snapshot, week, courseId, feedback = "", previous = null, learner = null }) {
   const summary = historySummary(snapshot);
   const system = [
     "你是 English Path 的课程设计助手。你必须严格遵守仓库中的课程生产规则。",
@@ -122,6 +122,14 @@ export function buildGenerationPrompt({ snapshot, week, courseId, feedback = "",
     "",
     "【本周之前已完成的周】",
     summary.weeks.length ? summary.weeks.join(", ") : "（无）",
+    ...(learner
+      ? [
+          "",
+          "【学习者最近真实表现（来自网页提交，必须据此调整难度、词量与练习量）】",
+          JSON.stringify(learner).slice(0, 2500),
+          "规则：阅读正确率低于 60% 时降低新词密度与句法复杂度；60—80% 维持；高于 80% 可提高难度。不得编造未提供的数据。"
+        ]
+      : []),
     "",
     "【JSON 结构】",
     JSON.stringify(
@@ -290,7 +298,50 @@ function recordProviderCall(db, provider, result) {
   });
 }
 
-function evaluateCourse({ db, config, course, targetWeek, courseId, provider, result }) {
+function loadLearnerContext(db, userId) {
+  if (!userId) return null;
+  const reports = db
+    .prepare("SELECT week, payload, created_at FROM weekly_reports WHERE user_id = ? ORDER BY id DESC LIMIT 3")
+    .all(userId);
+  const progress = db.prepare("SELECT payload, updated_at FROM progress_snapshots WHERE user_id = ?").get(userId);
+
+  const weeklyReports = [];
+  for (const row of reports) {
+    const payload = safeParse(row.payload, {});
+    const feedback = payload.learnerFeedback || {};
+    weeklyReports.push({
+      week: row.week,
+      quiz: payload.quiz || null,
+      actualStudyMinutes: Number.isFinite(payload.actualStudyMinutes) ? payload.actualStudyMinutes : null,
+      difficultWords: Array.isArray(feedback.difficultWords) ? feedback.difficultWords.slice(0, 20).map(String) : [],
+      notes: [feedback.grammarProblems, feedback.readingDifficulty, feedback.listeningDifficulty, feedback.speakingFeedback]
+        .filter(Boolean)
+        .map((item) => String(item).slice(0, 120))
+    });
+  }
+
+  let progressSummary = null;
+  if (progress) {
+    const payload = safeParse(progress.payload, {});
+    progressSummary = {
+      minutes: Number.isFinite(payload.minutes) ? payload.minutes : null,
+      completedCourses: Array.isArray(payload.completed) ? payload.completed.length : 0,
+      masteredWords: Array.isArray(payload.vocabulary)
+        ? payload.vocabulary.filter((item) => item?.status === "掌握").length
+        : 0,
+      errorCount: Array.isArray(payload.errors) ? payload.errors.length : 0,
+      latestQuiz:
+        Array.isArray(payload.quizResults) && payload.quizResults.length
+          ? payload.quizResults[payload.quizResults.length - 1]
+          : null
+    };
+  }
+
+  if (!weeklyReports.length && !progressSummary) return null;
+  return { weeklyReports, progress: progressSummary };
+}
+
+function evaluateCourse({ db, config, course, targetWeek, courseId, provider, result, learner = null }) {
   const snapshot = loadCurriculumSnapshot(config.curriculumDir);
   mergeDatabaseHistory(snapshot, db, courseId);
   const validation = validateCourse(course, { expectedWeek: targetWeek, expectedCourseId: courseId });
@@ -308,7 +359,8 @@ function evaluateCourse({ db, config, course, targetWeek, courseId, provider, re
       curriculumFiles: snapshot.files.length,
       historyWords: snapshot.historyWords.length,
       weeks: snapshot.weeks
-    }
+    },
+    learnerIncluded: Boolean(learner)
   };
   const status =
     !validation.ok || dedupeSummary.conflicts.length > 0 ? DRAFT_STATUS.NEEDS_REVISION : DRAFT_STATUS.REVIEW;
@@ -319,7 +371,7 @@ function evaluateCourse({ db, config, course, targetWeek, courseId, provider, re
  * 生成课程草稿。任何结构/去重失败都会落成 NEEDS_REVISION 草稿并返回问题清单，
  * 绝不自动发布。
  */
-export async function generateDraft({ db, config, provider, week, actor = "system" }) {
+export async function generateDraft({ db, config, provider, week, actor = "system", userId = null }) {
   const snapshot = loadCurriculumSnapshot(config.curriculumDir);
   const targetWeek = Number.isInteger(week) ? week : nextWeekNumber(db, snapshot);
   if (targetWeek < 1 || targetWeek > 52) {
@@ -327,7 +379,8 @@ export async function generateDraft({ db, config, provider, week, actor = "syste
   }
   const courseId = courseIdForWeek(targetWeek);
   mergeDatabaseHistory(snapshot, db, courseId);
-  const prompt = buildGenerationPrompt({ snapshot, week: targetWeek, courseId });
+  const learner = loadLearnerContext(db, userId);
+  const prompt = buildGenerationPrompt({ snapshot, week: targetWeek, courseId, learner });
 
   enforceDailyBudget(db, config);
   const result = await provider.generateCourse({
@@ -344,7 +397,7 @@ export async function generateDraft({ db, config, provider, week, actor = "syste
   recordProviderCall(db, provider, result);
 
   const course = parseModelJson(result.text);
-  const evaluated = evaluateCourse({ db, config, course, targetWeek, courseId, provider, result });
+  const evaluated = evaluateCourse({ db, config, course, targetWeek, courseId, provider, result, learner });
   const markdown = evaluated.validation.ok ? renderCourseMarkdown(course) : "";
 
   const draftId = insertDraft(db, {
@@ -382,7 +435,7 @@ export async function generateDraft({ db, config, provider, week, actor = "syste
  * 按人工审核意见修订草稿：重新调用模型，用同一份历史做结构校验与去重，
  * 更新原草稿（revision +1），不会自动批准或发布。
  */
-export async function reviseDraft({ db, config, provider, draftId, feedback, actor = "user" }) {
+export async function reviseDraft({ db, config, provider, draftId, feedback, actor = "user", userId = null }) {
   const draft = getDraft(db, draftId);
   if (!draft) throw new HttpError(404, "draft_not_found", "草稿不存在");
   if (![DRAFT_STATUS.NEEDS_REVISION, DRAFT_STATUS.REVIEW].includes(draft.status)) {
@@ -397,12 +450,14 @@ export async function reviseDraft({ db, config, provider, draftId, feedback, act
 
   const snapshot = loadCurriculumSnapshot(config.curriculumDir);
   mergeDatabaseHistory(snapshot, db, draft.courseId);
+  const learner = loadLearnerContext(db, userId);
   const prompt = buildGenerationPrompt({
     snapshot,
     week: draft.week,
     courseId: draft.courseId,
     feedback: feedback.trim(),
-    previous: draft
+    previous: draft,
+    learner
   });
 
   enforceDailyBudget(db, config);
@@ -427,7 +482,8 @@ export async function reviseDraft({ db, config, provider, draftId, feedback, act
     targetWeek: draft.week,
     courseId: draft.courseId,
     provider,
-    result
+    result,
+    learner
   });
   const history = [
     ...(Array.isArray(draft.audit?.revisions) ? draft.audit.revisions : []),

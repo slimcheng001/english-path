@@ -174,6 +174,53 @@ test("草稿可以按审核意见修订，且不会自动批准", async () => {
   }
 });
 
+test("生成课程时会读取网页提交的周学习数据", async () => {
+  let captured = null;
+  const provider = {
+    name: "capture",
+    model: "test-model",
+    async generateCourse(args) {
+      captured = args;
+      const course = await generateMockCourseText(args.week, args.bannedWords);
+      course.courseId = args.courseId;
+      course.week = args.week;
+      return { text: JSON.stringify(course), model: "test-model" };
+    }
+  };
+  const server = await startTestServer({ provider });
+  try {
+    const token = await bootstrapOwner(server);
+    const report = await server.request("POST", "/api/progress/weekly", {
+      token,
+      body: {
+        week: 1,
+        payload: {
+          actualStudyMinutes: 420,
+          quiz: { score: 55, total: 100 },
+          learnerFeedback: {
+            difficultWords: ["consistency"],
+            grammarProblems: "定语从句混淆",
+            readingDifficulty: "吃力",
+            listeningDifficulty: "难",
+            speakingFeedback: "不流畅"
+          }
+        }
+      }
+    });
+    assert.equal(report.status, 201);
+
+    const generated = await server.request("POST", "/api/courses/generate", { token, body: { week: 3 } });
+    assert.equal(generated.status, 201);
+    assert.ok(captured, "provider 应收到提示词");
+    assert.ok(captured.user.includes("学习者最近真实表现"));
+    assert.ok(captured.user.includes("55"));
+    assert.ok(captured.user.includes("定语从句混淆"));
+    assert.equal(generated.body.draft.audit.learnerIncluded, true);
+  } finally {
+    await server.close();
+  }
+});
+
 test("每日模型调用预算生效", async () => {
   const server = await startTestServer({ env: { AI_DAILY_CALL_LIMIT: "1" } });
   try {

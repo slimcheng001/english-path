@@ -1,4 +1,4 @@
-const CACHE = "english-path-v4";
+const CACHE = "english-path-v5";
 const COURSE = "./curriculum/%E9%98%B6%E6%AE%B5%E4%B8%80%E7%AC%AC1%E5%91%A8-%E6%AD%A3%E5%BC%8F%E8%AF%BE%E7%A8%8B%E5%8C%85.md";
 const SHELL = [
   "./",
@@ -6,6 +6,7 @@ const SHELL = [
   "./styles.css",
   "./app.js",
   "./week.js",
+  "./course-hub.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png"

@@ -95,7 +95,7 @@
     const b=document.createElement("button");b.className="nav-item";b.dataset.view="week";b.innerHTML="<span>▦</span>第一周课程";
     nav.appendChild(b);
   }
-  window.EnglishWeek={home,open:openDay,done:markDay,load};
+  window.EnglishWeek={home,open:openDay,done:markDay,load,markdown};
   addNav();
   const originalRender=window.render;
   window.render=function(){if(currentView==="week"){renderWeek();return;}originalRender();};

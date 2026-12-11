@@ -1,0 +1,38 @@
+[Unit]
+Description=English Path API
+Documentation=https://github.com/slimcheng001/english-path
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=englishpath
+Group=englishpath
+WorkingDirectory=/opt/english-path
+EnvironmentFile=/etc/english-path/english-path.env
+ExecStart=/usr/bin/node server/index.mjs
+Restart=on-failure
+RestartSec=5
+
+# 最小权限：只允许写数据库目录
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/english-path/server/data
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6
+LockPersonality=true
+MemoryDenyWriteExecute=false
+
+# 日志与资源
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=english-path-api
+LimitNOFILE=4096
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

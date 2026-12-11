@@ -1,0 +1,15 @@
+{
+  "name": "english-path",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "English Path：个人英语训练平台（静态前端 + 零依赖 Node 后端）",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "dev": "node --watch server/index.mjs",
+    "test": "node --test server/test/"
+  }
+}

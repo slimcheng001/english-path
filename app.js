@@ -8,7 +8,7 @@ const initial = {
     {word:"evidence",pos:"noun",meaning:"证据；根据",phrase:"evidence of / provide evidence",example:"There is evidence that practice improves memory.",status:"熟悉",due:0},
     {word:"consistent",pos:"adjective",meaning:"持续的；始终如一的",phrase:"be consistent with / consistent practice",example:"Consistent practice is more useful than occasional effort.",status:"新学",due:0}
   ],
-  errors: [], quizResults: [], lastStudy: null
+  errors: [], quizResults: [], lastStudy: null, courseProgress: {}
 };
 let state = load();
 let currentView = "home";
@@ -44,6 +44,13 @@ function sanitizeImport(raw){
   if(typeof raw.lastStudy==="string")out.lastStudy=raw.lastStudy;
   const keepWeek=Array.isArray(state.weekCompleted)?state.weekCompleted.slice():[];
   out.weekCompleted=Array.isArray(raw.weekCompleted)?[...new Set(raw.weekCompleted.map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=7))]:keepWeek;
+  const progressRaw=raw.courseProgress&&typeof raw.courseProgress==="object"&&!Array.isArray(raw.courseProgress)?raw.courseProgress:{};
+  out.courseProgress={};
+  for(const [courseId,value] of Object.entries(progressRaw).slice(0,50)){
+    if(!/^[A-Za-z0-9_-]{3,40}$/.test(courseId))continue;
+    const days=Array.isArray(value?.days)?[...new Set(value.days.map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=7))].sort((a,b)=>a-b):[];
+    out.courseProgress[courseId]={days,updatedAt:typeof value?.updatedAt==="string"?value.updatedAt:null,version:Number.isFinite(value?.version)?value.version:null};
+  }
   return out;
 }
 function today(){return new Date().toLocaleDateString("zh-CN",{year:"numeric",month:"long",day:"numeric",weekday:"long"})}

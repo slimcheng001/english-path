@@ -109,6 +109,86 @@ test("完整课程流水线：生成 → 审核 → 发布 → 版本 → 回滚
   }
 });
 
+test("草稿可以按审核意见修订，且不会自动批准", async () => {
+  let call = 0;
+  const provider = {
+    name: "revise-test",
+    model: "test-model",
+    async generateCourse({ week, courseId, bannedWords }) {
+      call += 1;
+      if (call === 1) {
+        return {
+          text: JSON.stringify({
+            courseId,
+            week,
+            title: "初版不完整",
+            weeklyGoals: [],
+            vocabulary: [],
+            days: [],
+            sourceNotes: "x"
+          }),
+          model: "test-model"
+        };
+      }
+      const good = await generateMockCourseText(week, bannedWords);
+      good.courseId = courseId;
+      good.week = week;
+      return { text: JSON.stringify(good), model: "test-model" };
+    }
+  };
+  const server = await startTestServer({ provider });
+  try {
+    const token = await bootstrapOwner(server);
+    const generated = await server.request("POST", "/api/courses/generate", { token, body: { week: 3 } });
+    assert.equal(generated.status, 201);
+    assert.equal(generated.body.status, "NEEDS_REVISION");
+    const draftId = generated.body.draft.id;
+
+    const tooShort = await server.request("POST", `/api/courses/drafts/${draftId}/revise`, {
+      token,
+      body: { feedback: "改" }
+    });
+    assert.equal(tooShort.status, 400);
+    assert.equal(tooShort.body.error, "feedback_required");
+
+    const revised = await server.request("POST", `/api/courses/drafts/${draftId}/revise`, {
+      token,
+      body: { feedback: "请补齐七天结构与 25 个核心新词，每题都要有答案和解析" }
+    });
+    assert.equal(revised.status, 200);
+    assert.equal(revised.body.status, "REVIEW");
+    assert.equal(revised.body.draft.status, "REVIEW");
+    assert.equal(revised.body.draft.revision, 1);
+    assert.equal(revised.body.draft.audit.revisions.length, 1);
+    assert.match(revised.body.draft.audit.revisions[0].feedback, /七天结构/);
+
+    // 修订不等于批准：仍然不能直接发布
+    const earlyPublish = await server.request("POST", `/api/courses/drafts/${draftId}/publish`, {
+      token,
+      body: { confirm: true }
+    });
+    assert.equal(earlyPublish.status, 409);
+    assert.equal(earlyPublish.body.error, "not_approved");
+  } finally {
+    await server.close();
+  }
+});
+
+test("每日模型调用预算生效", async () => {
+  const server = await startTestServer({ env: { AI_DAILY_CALL_LIMIT: "1" } });
+  try {
+    const token = await bootstrapOwner(server);
+    const first = await server.request("POST", "/api/courses/generate", { token, body: { week: 3 } });
+    assert.equal(first.status, 201);
+    const second = await server.request("POST", "/api/courses/generate", { token, body: { week: 4 } });
+    assert.equal(second.status, 429);
+    assert.equal(second.body.error, "ai_budget_exceeded");
+    assert.equal(second.body.details.limit, 1);
+  } finally {
+    await server.close();
+  }
+});
+
 test("跨周去重包含数据库已发布课程（同周自身除外）", async () => {
   let scripted = null;
   const provider = {

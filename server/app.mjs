@@ -26,6 +26,7 @@ import { audit, nowIso } from "./db.mjs";
 import { loadCurriculumSnapshot, historySummary } from "./curriculum.mjs";
 import {
   generateDraft,
+  reviseDraft,
   getDraft,
   listDrafts,
   reviewDraft,
@@ -238,6 +239,20 @@ export function createApp({ db, config, provider }) {
     const approve = body.approve === true;
     const draft = reviewDraft({ db, config, draftId: params.id, approve, feedback: String(body.feedback || ""), actor: user.email });
     return { body: { ok: true, draft } };
+  });
+
+  router.post("/api/courses/drafts/:id/revise", async ({ req, params, body }) => {
+    const user = requireUser(db, req);
+    enforceRate(generateLimiter, `revise:${user.id}`);
+    const result = await reviseDraft({
+      db,
+      config,
+      provider,
+      draftId: params.id,
+      feedback: String(body.feedback || ""),
+      actor: user.email
+    });
+    return { body: { ok: true, ...result } };
   });
 
   router.post("/api/courses/drafts/:id/publish", ({ req, params, body }) => {

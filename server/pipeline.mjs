@@ -95,7 +95,7 @@ export function nextWeekNumber(db, snapshot) {
   return maxKnown + 1;
 }
 
-export function buildGenerationPrompt({ snapshot, week, courseId }) {
+export function buildGenerationPrompt({ snapshot, week, courseId, feedback = "", previous = null }) {
   const summary = historySummary(snapshot);
   const system = [
     "你是 English Path 的课程设计助手。你必须严格遵守仓库中的课程生产规则。",
@@ -156,6 +156,32 @@ export function buildGenerationPrompt({ snapshot, week, courseId }) {
     "",
     "只输出上述 JSON。"
   ].join("\n");
+
+  if (!feedback) return { system, user };
+
+  const issues = [];
+  const errors = previous?.audit?.validation?.errors || [];
+  for (const error of errors.slice(0, 15)) issues.push(`- 结构问题 ${error.path}：${error.message}`);
+  const conflicts = previous?.audit?.dedupe?.summary?.conflicts || [];
+  for (const conflict of conflicts.slice(0, 15)) {
+    issues.push(`- 词汇冲突：${conflict.word}（${conflict.status}）${conflict.reason || ""}`);
+  }
+
+  const revisedUser = [
+    user,
+    "",
+    "【这是对上一版草稿的修订】",
+    issues.length ? "上一版存在的具体问题：" : "上一版需要按审核意见改进。",
+    ...issues,
+    "",
+    "审核意见（必须逐条处理）：",
+    feedback,
+    "",
+    "请输出修正后的完整 JSON（不要只输出改动片段）：保持七天完整结构、每题有答案与解析，",
+    "核心新词不得与历史词重复或同词族；如果确实无法满足，请减少新词数量但保持结构完整。"
+  ].join("\n");
+
+  return { system, user: revisedUser };
 
   return { system, user };
 }
@@ -234,6 +260,61 @@ export function listDrafts(db, limit = 20) {
     .map(rowToDraft);
 }
 
+function todayStartIso() {
+  const day = new Date();
+  day.setHours(0, 0, 0, 0);
+  return day.toISOString();
+}
+
+/** 每日模型调用预算：按 audit_log 中的 provider.call 记录计数，进程重启也不会丢。 */
+function enforceDailyBudget(db, config) {
+  const row = db
+    .prepare("SELECT COUNT(*) AS count FROM audit_log WHERE action = 'provider.call' AND at >= ?")
+    .get(todayStartIso());
+  const used = Number(row?.count || 0);
+  if (used >= config.ai.dailyCallLimit) {
+    throw new HttpError(
+      429,
+      "ai_budget_exceeded",
+      `今日模型调用次数已达上限（${config.ai.dailyCallLimit} 次），请明天再试或调整 AI_DAILY_CALL_LIMIT`,
+      { limit: config.ai.dailyCallLimit, used }
+    );
+  }
+}
+
+function recordProviderCall(db, provider, result) {
+  audit(db, {
+    action: "provider.call",
+    target: provider.name,
+    detail: { model: result?.model || provider.model }
+  });
+}
+
+function evaluateCourse({ db, config, course, targetWeek, courseId, provider, result }) {
+  const snapshot = loadCurriculumSnapshot(config.curriculumDir);
+  mergeDatabaseHistory(snapshot, db, courseId);
+  const validation = validateCourse(course, { expectedWeek: targetWeek, expectedCourseId: courseId });
+  const candidates = Array.isArray(course.vocabulary) ? course.vocabulary.map((entry) => entry.word) : [];
+  const dedupeReport = auditCandidates(candidates, snapshot.history);
+  const dedupeSummary = summarizeAudit(dedupeReport);
+  const auditReport = {
+    promptVersion: PROMPT_VERSION,
+    provider: provider.name,
+    model: result?.model || provider.model,
+    generatedAt: nowIso(),
+    validation,
+    dedupe: { summary: dedupeSummary, rows: dedupeReport },
+    historyCovered: {
+      curriculumFiles: snapshot.files.length,
+      historyWords: snapshot.historyWords.length,
+      weeks: snapshot.weeks
+    }
+  };
+  const status =
+    !validation.ok || dedupeSummary.conflicts.length > 0 ? DRAFT_STATUS.NEEDS_REVISION : DRAFT_STATUS.REVIEW;
+  return { validation, dedupeSummary, auditReport, status };
+}
+
 /**
  * 生成课程草稿。任何结构/去重失败都会落成 NEEDS_REVISION 草稿并返回问题清单，
  * 绝不自动发布。
@@ -248,6 +329,7 @@ export async function generateDraft({ db, config, provider, week, actor = "syste
   mergeDatabaseHistory(snapshot, db, courseId);
   const prompt = buildGenerationPrompt({ snapshot, week: targetWeek, courseId });
 
+  enforceDailyBudget(db, config);
   const result = await provider.generateCourse({
     system: prompt.system,
     user: prompt.user,
@@ -259,39 +341,19 @@ export async function generateDraft({ db, config, provider, week, actor = "syste
   if (!result || typeof result.text !== "string") {
     throw new HttpError(500, "provider_contract", "Provider 返回结构不合法");
   }
+  recordProviderCall(db, provider, result);
 
   const course = parseModelJson(result.text);
-  const validation = validateCourse(course, { expectedWeek: targetWeek, expectedCourseId: courseId });
-  const candidates = Array.isArray(course.vocabulary) ? course.vocabulary.map((entry) => entry.word) : [];
-  const dedupeReport = auditCandidates(candidates, snapshot.history);
-  const dedupeSummary = summarizeAudit(dedupeReport);
-  const conflicts = dedupeSummary.conflicts;
-
-  const auditReport = {
-    promptVersion: PROMPT_VERSION,
-    provider: provider.name,
-    model: result.model || provider.model,
-    generatedAt: nowIso(),
-    validation,
-    dedupe: { summary: dedupeSummary, rows: dedupeReport },
-    historyCovered: {
-      curriculumFiles: snapshot.files.length,
-      historyWords: snapshot.historyWords.length,
-      weeks: snapshot.weeks
-    }
-  };
-
-  let status = DRAFT_STATUS.REVIEW;
-  if (!validation.ok || conflicts.length > 0) status = DRAFT_STATUS.NEEDS_REVISION;
-  const markdown = validation.ok ? renderCourseMarkdown(course) : "";
+  const evaluated = evaluateCourse({ db, config, course, targetWeek, courseId, provider, result });
+  const markdown = evaluated.validation.ok ? renderCourseMarkdown(course) : "";
 
   const draftId = insertDraft(db, {
     courseId,
     week: targetWeek,
-    status,
+    status: evaluated.status,
     markdown,
     payload: course,
-    auditReport,
+    auditReport: evaluated.auditReport,
     provider: provider.name,
     model: result.model || provider.model
   });
@@ -300,14 +362,110 @@ export async function generateDraft({ db, config, provider, week, actor = "syste
     actor,
     action: "course.generate",
     target: courseId,
-    detail: { draftId, status, errors: validation.errors.length, conflicts: conflicts.length }
+    detail: {
+      draftId,
+      status: evaluated.status,
+      errors: evaluated.validation.errors.length,
+      conflicts: evaluated.dedupeSummary.conflicts.length
+    }
   });
 
   return {
     draft: getDraft(db, draftId),
-    validation,
-    dedupe: dedupeSummary,
-    status
+    validation: evaluated.validation,
+    dedupe: evaluated.dedupeSummary,
+    status: evaluated.status
+  };
+}
+
+/**
+ * 按人工审核意见修订草稿：重新调用模型，用同一份历史做结构校验与去重，
+ * 更新原草稿（revision +1），不会自动批准或发布。
+ */
+export async function reviseDraft({ db, config, provider, draftId, feedback, actor = "user" }) {
+  const draft = getDraft(db, draftId);
+  if (!draft) throw new HttpError(404, "draft_not_found", "草稿不存在");
+  if (![DRAFT_STATUS.NEEDS_REVISION, DRAFT_STATUS.REVIEW].includes(draft.status)) {
+    throw new HttpError(409, "invalid_status", `当前状态 ${draft.status} 不能修订（只有待审核/需要修订的草稿可以）`);
+  }
+  if (typeof feedback !== "string" || feedback.trim().length < 5) {
+    throw new HttpError(400, "feedback_required", "修订意见至少需要 5 个字");
+  }
+  if (draft.revision >= 6) {
+    throw new HttpError(409, "revision_limit", "这份草稿已修订 6 次，请重新生成新草稿");
+  }
+
+  const snapshot = loadCurriculumSnapshot(config.curriculumDir);
+  mergeDatabaseHistory(snapshot, db, draft.courseId);
+  const prompt = buildGenerationPrompt({
+    snapshot,
+    week: draft.week,
+    courseId: draft.courseId,
+    feedback: feedback.trim(),
+    previous: draft
+  });
+
+  enforceDailyBudget(db, config);
+  const result = await provider.generateCourse({
+    system: prompt.system,
+    user: prompt.user,
+    week: draft.week,
+    courseId: draft.courseId,
+    bannedWords: new Set(snapshot.historyWords),
+    feedback: feedback.trim()
+  });
+  if (!result || typeof result.text !== "string") {
+    throw new HttpError(500, "provider_contract", "Provider 返回结构不合法");
+  }
+  recordProviderCall(db, provider, result);
+
+  const course = parseModelJson(result.text);
+  const evaluated = evaluateCourse({
+    db,
+    config,
+    course,
+    targetWeek: draft.week,
+    courseId: draft.courseId,
+    provider,
+    result
+  });
+  const history = [
+    ...(Array.isArray(draft.audit?.revisions) ? draft.audit.revisions : []),
+    {
+      at: nowIso(),
+      actor,
+      feedback: feedback.trim(),
+      status: evaluated.status,
+      errors: evaluated.validation.errors.length,
+      conflicts: evaluated.dedupeSummary.conflicts.length
+    }
+  ];
+  const nextAudit = { ...evaluated.auditReport, revisions: history };
+  if (draft.audit?.review) nextAudit.review = draft.audit.review;
+
+  updateDraftStatus(db, draftId, evaluated.status, {
+    markdown: evaluated.validation.ok ? renderCourseMarkdown(course) : "",
+    payload: course,
+    audit: nextAudit
+  });
+
+  audit(db, {
+    actor,
+    action: "course.revise",
+    target: draft.courseId,
+    detail: {
+      draftId: Number(draftId),
+      status: evaluated.status,
+      errors: evaluated.validation.errors.length,
+      conflicts: evaluated.dedupeSummary.conflicts.length
+    }
+  });
+
+  return {
+    draft: getDraft(db, draftId),
+    validation: evaluated.validation,
+    dedupe: evaluated.dedupeSummary,
+    status: evaluated.status
   };
 }
 

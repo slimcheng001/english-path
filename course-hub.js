@@ -34,6 +34,29 @@
     }));
   }
 
+  function courseProgress(courseId) {
+    const map = state.courseProgress && typeof state.courseProgress === "object" ? state.courseProgress : {};
+    const entry = map[courseId];
+    return Array.isArray(entry?.days) ? entry.days : [];
+  }
+
+  function toggleCourseDay(courseId, day, version) {
+    if (!state.courseProgress || typeof state.courseProgress !== "object") state.courseProgress = {};
+    const days = new Set(courseProgress(courseId));
+    const wasDone = days.has(day);
+    if (wasDone) days.delete(day);
+    else days.add(day);
+    state.courseProgress[courseId] = {
+      days: [...days].sort((a, b) => a - b),
+      updatedAt: new Date().toISOString(),
+      version: Number.isFinite(version) ? version : null
+    };
+    state.lastStudy = new Date().toISOString();
+    save();
+    toast(wasDone ? `已取消 Day ${day} 的完成标记` : `Day ${day} 已标记完成`);
+    renderReader();
+  }
+
   function statusPill(status) {
     const map = {
       REVIEW: ["blue", "待审核"],
@@ -124,20 +147,23 @@
         reader.day = 0;
         return renderReader();
       }
+      const doneDays = courseProgress(course.courseId);
+      const isDone = doneDays.includes(day.day);
       contentEl().innerHTML =
         '<button class="back" onclick="EnglishHub.readerList()">← 返回七天总览</button>' +
-        `<div class="section-head"><div><h2>Day ${day.day}｜${esc(day.title)}</h2><p>来自后端已发布课程 v${course.version}</p></div><span class="pill blue">Day ${day.day}</span></div>` +
+        `<div class="section-head"><div><h2>Day ${day.day}｜${esc(day.title)}</h2><p>来自后端已发布课程 v${course.version}　进度 ${doneDays.length}/7</p></div><span class="pill ${isDone ? "green" : "blue"}">${isDone ? "已完成" : "学习中"}</span></div>` +
         `<div class="card week-lesson">${EnglishWeek.markdown(day.body)}</div>` +
-        `<div class="week-controls"><button class="secondary" ${day.day === 1 ? "disabled" : ""} onclick="EnglishHub.openDay(${day.day - 1})">← 前一天</button><button class="secondary" ${day.day === 7 ? "disabled" : ""} onclick="EnglishHub.openDay(${day.day + 1})">下一天 →</button></div>`;
+        `<div class="week-controls"><button class="secondary" ${day.day === 1 ? "disabled" : ""} onclick="EnglishHub.openDay(${day.day - 1})">← 前一天</button><button class="${isDone ? "secondary" : "primary"}" onclick="EnglishHub.toggleDay('${esc(course.courseId)}',${day.day},${course.version})">${isDone ? "取消完成标记" : `标记 Day ${day.day} 完成`}</button><button class="secondary" ${day.day === 7 ? "disabled" : ""} onclick="EnglishHub.openDay(${day.day + 1})">下一天 →</button></div>`;
       return;
     }
+    const doneDays = courseProgress(course.courseId);
     const cards = days
       .map(
-        (day) => `<article class="card week-day"><div class="week-day-top"><span class="pill blue">DAY ${day.day}</span></div><h3>${esc(day.title)}</h3><button class="primary" onclick="EnglishHub.openDay(${day.day})">进入 Day ${day.day} →</button></article>`
+        (day) => `<article class="card week-day"><div class="week-day-top"><span class="pill blue">DAY ${day.day}</span><span class="muted small">${doneDays.includes(day.day) ? "已完成" : "待学习"}</span></div><h3>${esc(day.title)}</h3><button class="primary" onclick="EnglishHub.openDay(${day.day})">进入 Day ${day.day} →</button></article>`
       )
       .join("");
     contentEl().innerHTML =
-      `<div class="section-head"><div><h2>${esc(course.courseId)} · 七天学习安排</h2><p>版本 v${course.version}　课程编号 ${esc(course.courseId)}</p></div><span class="pill green">已发布</span></div><div class="week-grid">${cards}</div><p class="source-note">课程正文由 English Path 后端提供。学习进度保存在当前浏览器，可在「学习档案 → 云端同步」上传。</p>`;
+      `<div class="section-head"><div><h2>${esc(course.courseId)} · 七天学习安排</h2><p>版本 v${course.version}　进度 ${doneDays.length}/7 天</p></div><span class="pill ${doneDays.length === 7 ? "green" : "blue"}">${doneDays.length}/7 已完成</span></div><div class="week-grid">${cards}</div><p class="source-note">课程正文由 English Path 后端提供。完成标记保存在当前浏览器，可在「学习档案 → 云端同步」上传到服务器。</p>`;
   }
 
   // ---------- 课程管理（需登录） ----------
@@ -278,6 +304,11 @@
       .map((row) => `<li><b>${esc(row.word)}</b>（${esc(row.status)}）${esc(row.reason || "")}</li>`)
       .join("");
     const preview = esc(String(draft.markdown || "").slice(0, 4000));
+    const canRevise = ["REVIEW", "NEEDS_REVISION"].includes(draft.status);
+    const revisions = Array.isArray(audit.revisions) ? audit.revisions : [];
+    const reviseCard = canRevise
+      ? `<div class="card" style="margin-top:12px"><h3 class="card-title">按审核意见修订</h3><p class="muted small">修订会重新调用模型生成整份课程（计入每日调用预算），修订后需要你重新审核，不会自动发布。</p><label class="small">审核意见（至少 5 个字）<textarea id="reviseFeedback" rows="3" style="width:100%;margin-top:6px;padding:9px 11px;border:1px solid var(--line);border-radius:9px"></textarea></label><div style="margin-top:10px"><button class="primary" onclick="EnglishHub.revise()">按意见重新生成</button></div>${revisions.length ? `<div style="margin-top:12px"><p class="small"><b>修订记录</b></p>${revisions.slice(-5).map((item) => `<p class="muted small">${esc(new Date(item.at).toLocaleString("zh-CN"))} · ${esc(item.status)} · 结构问题 ${item.errors} / 词汇冲突 ${item.conflicts}｜${esc(item.feedback)}</p>`).join("")}</div>` : ""}</div>`
+      : "";
     const actions = [];
     if (canApprove) actions.push('<button class="primary" onclick="EnglishHub.approve()">批准这份草稿</button>');
     if (draft.status === "REVIEW" || draft.status === "NEEDS_REVISION") actions.push('<button class="secondary" onclick="EnglishHub.reject()">驳回并留下意见</button>');
@@ -293,6 +324,7 @@
       `<div class="section-head"><div><h2>${esc(draft.courseId)} 草稿</h2><p>第 ${draft.week} 周 · 状态 ${esc(draft.status)} · 修订 ${draft.revision} 次</p></div>${statusPill(draft.status)}</div>` +
       `<div class="card"><h3 class="card-title">质量检查</h3><p>结构校验：${validation.ok ? '<b style="color:#18865c">通过</b>' : '<b style="color:#b42318">未通过</b>'}　词汇去重：新词 ${dedupe.byStatus?.NEW ?? 0}，重复 ${dedupe.byStatus?.DUPLICATE ?? 0}，词族冲突 ${dedupe.byStatus?.FAMILY_CONFLICT ?? 0}</p>${errorList ? `<p class="small"><b>结构问题：</b></p><ul class="small">${errorList}</ul>` : ""}${conflictList ? `<p class="small"><b>词汇冲突：</b></p><ul class="small">${conflictList}</ul>` : ""}<p class="muted small">AI 生成内容必须人工审核；发布后生成不可变版本，可回滚。</p></div>` +
       `<div class="card" style="margin-top:12px"><div style="display:flex;gap:8px;flex-wrap:wrap">${actions.join("") || '<span class="muted small">当前状态没有可执行操作。</span>'}</div></div>` +
+      reviseCard +
       `<div class="section-head"><div><h2>课程正文预览</h2><p>仅预览前 4000 字符；完整内容在发布后由课程库读取</p></div></div><pre class="draft-preview" style="max-height:420px;overflow:auto;white-space:pre-wrap;background:#f7f9fc;border:1px solid var(--line);border-radius:10px;padding:14px;font-size:12px;line-height:1.7">${preview}</pre>`;
   }
 
@@ -316,6 +348,31 @@
       renderManage();
     } catch (error) {
       toast("驳回失败：" + error.message);
+    }
+  }
+
+  async function revise() {
+    const box = document.getElementById("reviseFeedback");
+    const feedback = box ? box.value.trim() : "";
+    if (feedback.length < 5) {
+      toast("请先填写至少 5 个字的修订意见");
+      return;
+    }
+    try {
+      toast("正在按意见重新生成…");
+      const data = await cloudRequest(
+        "POST",
+        `/api/courses/drafts/${manage.selected.id}/revise`,
+        { feedback },
+        token()
+      );
+      manage.selected = data.draft;
+      toast(data.status === "REVIEW" ? "已按意见重新生成，请复核后批准" : "已重新生成，但仍存在问题，需要继续修订");
+      renderManage();
+      loadDrafts();
+    } catch (error) {
+      toast("修订失败：" + error.message);
+      renderManage();
     }
   }
 
@@ -407,6 +464,8 @@
       reader.day = day;
       renderReader();
     },
+    toggleDay: toggleCourseDay,
+    revise,
     readerList: () => {
       reader.day = 0;
       renderReader();

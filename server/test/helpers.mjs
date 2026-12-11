@@ -81,7 +81,7 @@ export async function bootstrapOwner(server) {
   return result.body.token;
 }
 
-export async function generateMockCourseText(week = 3) {
+export async function generateMockCourseText(week = 3, bannedWords = new Set()) {
   const config = loadConfig({
     rootDir: repoRoot,
     env: { NODE_ENV: "test", DB_PATH: ":memory:", AI_PROVIDER: "mock", ALLOWED_ORIGIN: "" },
@@ -91,7 +91,7 @@ export async function generateMockCourseText(week = 3) {
   const result = await provider.generateCourse({
     week,
     courseId: `EP-S1-W${String(week).padStart(2, "0")}`,
-    bannedWords: new Set()
+    bannedWords
   });
   return JSON.parse(result.text);
 }

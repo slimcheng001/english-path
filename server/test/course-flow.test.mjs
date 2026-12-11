@@ -109,12 +109,63 @@ test("完整课程流水线：生成 → 审核 → 发布 → 版本 → 回滚
   }
 });
 
+test("跨周去重包含数据库已发布课程（同周自身除外）", async () => {
+  let scripted = null;
+  const provider = {
+    name: "scripted",
+    model: "test-model",
+    async generateCourse({ week, courseId, bannedWords }) {
+      if (scripted) {
+        const clone = structuredClone(scripted);
+        clone.courseId = courseId;
+        clone.week = week;
+        return { text: JSON.stringify(clone), model: "test-model" };
+      }
+      const base = await generateMockCourseText(week, bannedWords);
+      base.courseId = courseId;
+      base.week = week;
+      return { text: JSON.stringify(base), model: "test-model" };
+    }
+  };
+  const server = await startTestServer({ provider });
+  try {
+    const token = await bootstrapOwner(server);
+
+    const gen3 = await server.request("POST", "/api/courses/generate", { token, body: { week: 3 } });
+    assert.equal(gen3.body.status, "REVIEW");
+    const draft3 = gen3.body.draft;
+    await server.request("POST", `/api/courses/drafts/${draft3.id}/review`, { token, body: { approve: true } });
+    const published = await server.request("POST", `/api/courses/drafts/${draft3.id}/publish`, {
+      token,
+      body: { confirm: true }
+    });
+    assert.equal(published.status, 201);
+
+    const course = await server.request("GET", "/api/courses/EP-S1-W03");
+    assert.equal(course.status, 200);
+
+    // 同一门课重新生成时，必须排除它自身的历史版本，否则任何修订都会被误判重复
+    const gen3b = await server.request("POST", "/api/courses/generate", { token, body: { week: 3 } });
+    assert.equal(gen3b.body.status, "REVIEW");
+    assert.equal(gen3b.body.dedupe.byStatus.DUPLICATE, 0);
+
+    scripted = course.body.course.payload;
+    // 用 W03 已发布的同一批词生成 W04：必须被数据库历史识别为重复
+    const gen4 = await server.request("POST", "/api/courses/generate", { token, body: { week: 4 } });
+    assert.equal(gen4.body.status, "NEEDS_REVISION");
+    assert.equal(gen4.body.dedupe.byStatus.NEW, 0);
+    assert.ok(gen4.body.dedupe.conflicts.length >= 20);
+  } finally {
+    await server.close();
+  }
+});
+
 test("与历史词汇重复的课程会被标为 NEEDS_REVISION 且无法批准", async () => {
   const conflictProvider = {
     name: "conflict",
     model: "test-model",
-    async generateCourse({ week, courseId }) {
-      const course = await generateMockCourseText(week);
+    async generateCourse({ week, courseId, bannedWords }) {
+      const course = await generateMockCourseText(week, bannedWords);
       course.courseId = courseId;
       course.week = week;
       // consistency 是 W01 已登记的核心词，且不在 mock 词库里，避免「课程内部重复」干扰断言。

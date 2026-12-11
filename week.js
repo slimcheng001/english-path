@@ -89,7 +89,7 @@
     }
     renderWeek();
   }
-  function home(){selectedDay=0;currentView="week";renderWeek();}
+  function home(){selectedDay=0;currentView="week";renderWeek();if(!weekText&&!loading)load();}
   function addNav(){
     const nav=document.getElementById("nav");if(!nav||nav.querySelector('[data-view="week"]'))return;
     const b=document.createElement("button");b.className="nav-item";b.dataset.view="week";b.innerHTML="<span>▦</span>第一周课程";

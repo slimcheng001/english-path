@@ -156,6 +156,11 @@
   }
 
   async function loadDrafts() {
+    if (!hasToken()) {
+      manage.loading = false;
+      if (currentView === "manage") renderManage();
+      return;
+    }
     manage.loading = true;
     manage.error = "";
     if (currentView === "manage") renderManageList();
@@ -182,12 +187,13 @@
 
   function renderManageList() {
     setActive("manage");
+    if (!hasToken()) return renderManage();
     if (manage.loading) {
       contentEl().innerHTML = '<div class="card"><h2>正在读取草稿…</h2></div>';
       return;
     }
     if (manage.error) {
-      contentEl().innerHTML = `<div class="card"><h2>读取失败</h2><p>${esc(manage.error)}</p><div style="display:flex;gap:8px"><button class="secondary" onclick="EnglishHub.refreshManage()">重试</button><button class="secondary" onclick="EnglishHub.logoutAndLeave()">退出登录</button></div></div>`;
+      contentEl().innerHTML = `<div class="card"><h2>课程管理读取失败</h2><p>${esc(manage.error)}</p><p class="muted small">登录可能已过期，或后端暂时不可用。</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" onclick="EnglishHub.refreshManage()">重试</button><button class="primary" onclick="go('records')">重新登录</button></div></div>`;
       return;
     }
     const drafts = manage.drafts || [];
@@ -219,6 +225,7 @@
   }
 
   async function refreshManage() {
+    if (!hasToken()) return renderManage();
     loadPublishedForManage();
     await loadDrafts();
   }

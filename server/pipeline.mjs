@@ -19,8 +19,7 @@ export function courseIdForWeek(week) {
   return `EP-S1-W${String(week).padStart(2, "0")}`;
 }
 
-function rowToDraft(row) {
-  if (!row) return null;
+function rowToDraft(row) {  if (!row) return null;
   return {
     id: row.id,
     courseId: row.course_id,
@@ -44,6 +43,49 @@ function safeParse(text, fallback) {
   } catch {
     return fallback;
   }
+}
+
+/**
+ * 数据库里已发布版本与草稿中的核心词，也必须计入「历史词汇」。
+ * 否则跨周去重只查仓库 Markdown 文件，会漏掉网页里生成/发布过的课程。
+ * excludeCourseId 用于排除正在生成/发布的同一门课程自身的历史版本。
+ */
+function collectDatabaseVocabulary(db, excludeCourseId) {
+  const sentinel = excludeCourseId || "";
+  const rows = db
+    .prepare(
+      `SELECT payload FROM course_versions WHERE course_id <> ?
+       UNION ALL
+       SELECT payload FROM course_drafts WHERE course_id <> ?`
+    )
+    .all(sentinel, sentinel);
+  const extra = new Map();
+  for (const row of rows) {
+    const payload = safeParse(row.payload, null);
+    const list = Array.isArray(payload?.vocabulary) ? payload.vocabulary : [];
+    for (const entry of list) {
+      const word = String(entry?.word || "").trim().toLowerCase();
+      if (!word) continue;
+      if (extra.has(word)) continue;
+      extra.set(word, { word, kinds: ["database"], sources: ["后端已发布课程/草稿"] });
+    }
+  }
+  return extra;
+}
+
+function mergeDatabaseHistory(snapshot, db, excludeCourseId) {
+  const extra = collectDatabaseVocabulary(db, excludeCourseId);
+  for (const [word, record] of extra) {
+    const existing = snapshot.history.get(word);
+    if (existing) {
+      existing.kinds = [...new Set([...existing.kinds, ...record.kinds])];
+      existing.sources = [...new Set([...existing.sources, ...record.sources])];
+    } else {
+      snapshot.history.set(word, { word, kinds: [...record.kinds], sources: [...record.sources] });
+    }
+  }
+  snapshot.historyWords = [...snapshot.history.keys()];
+  return snapshot;
 }
 
 export function nextWeekNumber(db, snapshot) {
@@ -203,6 +245,7 @@ export async function generateDraft({ db, config, provider, week, actor = "syste
     throw new HttpError(400, "invalid_week", "week 必须在 1—52 之间");
   }
   const courseId = courseIdForWeek(targetWeek);
+  mergeDatabaseHistory(snapshot, db, courseId);
   const prompt = buildGenerationPrompt({ snapshot, week: targetWeek, courseId });
 
   const result = await provider.generateCourse({
@@ -268,8 +311,9 @@ export async function generateDraft({ db, config, provider, week, actor = "syste
   };
 }
 
-function assertVocabularyClean(config, course) {
+function assertVocabularyClean(config, course, db) {
   const snapshot = loadCurriculumSnapshot(config.curriculumDir);
+  mergeDatabaseHistory(snapshot, db, course?.courseId);
   const candidates = Array.isArray(course.vocabulary) ? course.vocabulary.map((entry) => entry.word) : [];
   const report = auditCandidates(candidates, snapshot.history);
   const summary = summarizeAudit(report);
@@ -299,7 +343,7 @@ export function reviewDraft({ db, config, draftId, approve, feedback = "", actor
     if (!validation.ok) {
       throw new HttpError(422, "validation_failed", "课程结构仍有问题，不能批准", validation.errors);
     }
-    const dedupe = assertVocabularyClean(config, draft.payload);
+    const dedupe = assertVocabularyClean(config, draft.payload, db);
     const nextDraft = updateDraftStatus(db, draftId, DRAFT_STATUS.APPROVED, {
       markdown: renderCourseMarkdown(draft.payload),
       audit: { ...draft.audit, review: { approvedAt: nowIso(), approvedBy: actor, feedback }, dedupe: { summary: dedupe } }
@@ -338,7 +382,7 @@ export function publishDraft({ db, config, draftId, confirm, actor = "user" }) {
     throw new HttpError(422, "validation_failed", "发布前复检失败", validation.errors);
   }
   // 发布前再查一次历史词汇：防止批准后又出现新的历史课程导致重复。
-  const dedupe = assertVocabularyClean(config, draft.payload);
+  const dedupe = assertVocabularyClean(config, draft.payload, db);
 
   const previous = db
     .prepare("SELECT MAX(version) AS version FROM course_versions WHERE course_id = ?")

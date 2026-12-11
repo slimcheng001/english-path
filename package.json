@@ -10,6 +10,6 @@
   "scripts": {
     "start": "node server/index.mjs",
     "dev": "node --watch server/index.mjs",
-    "test": "node --test server/test/"
+    "test": "node --test"
   }
 }

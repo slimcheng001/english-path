@@ -198,7 +198,7 @@
     } finally {
       manage.loading = false;
     }
-    if (currentView === "manage") renderManageList();
+    if (currentView === "manage") renderManage();
   }
 
   async function loadPublishedForManage() {

@@ -50,7 +50,7 @@
   }
   function select(week){selectedCourse=week;selectedDay=0;currentView="week";render();if(!cache.has(week))loadCourse(week);}
   function open(week,day){selectedCourse=week;selectedDay=day;currentView="week";render();if(!cache.has(week))loadCourse(week);}
-  function home(){selectedDay=0;currentView="week";render();}
+  function home(){selectedCourse=0;selectedDay=0;currentView="week";render();}
   function done(week,day){const c=COURSES.find(x=>x.week===week);if(c)markDay(c,day);}
   function retry(){loadError="";loadCourse(selectedCourse);}
   window.EnglishWeek={home,select,open,done,retry,markdown};

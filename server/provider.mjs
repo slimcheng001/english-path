@@ -51,19 +51,20 @@ function pickVocabulary(count, banned) {
 }
 
 function buildMockCourse({ week, courseId, bannedWords, vocabulary }) {
-  const words = pickVocabulary(108, bannedWords).map(([word, pos, meaning, phrase, example]) => ({
+  const words = pickVocabulary(108, bannedWords).map(([word, pos, meaning, phrase, example], index) => ({
     word,
     pos,
     meaning,
     phrase,
-    example
+    example,
+    focus: index % 18 < 12 ? "recognition" : "active"
   }));
   const days = [];
   for (let day = 1; day <= 7; day += 1) {
     const dayWords = day <= 6 ? words.slice((day - 1) * 18, day * 18) : words.slice(0, 18);
     days.push({
       day,
-      title: day <= 5 ? `Technology, Information and Judgment (Day ${day})` : day === 6 ? "Weekly Review and Transfer" : "Weekly Test and Reflection",
+      title: day <= 6 ? `Technology, Information and Judgment (Day ${day})` : "Weekly Test and Reflection",
       reading: {
         title: `Reading for Day ${day}`,
         source: "English Path 原创（mock provider 生成，仅用于流程验证）",

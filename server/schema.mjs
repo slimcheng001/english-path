@@ -75,8 +75,13 @@ export function validateCourse(course, { expectedWeek, expectedCourseId, minCore
       if (day?.day !== expectedDay) pushError(errors, `${path}.day`, `第 ${index + 1} 个元素应为 Day ${expectedDay}`);
       if (!isNonEmptyString(day?.title, 3)) pushError(errors, `${path}.title`, "缺少当天标题");
 
-      if (index < 6 && (!Array.isArray(day?.vocabulary) || day.vocabulary.length < 18)) {
-        pushError(errors, `days[${index}].vocabulary`, "Day 1—Day 6 每天必须至少包含 18 个新词条");
+      if (index < 6 && (!Array.isArray(day?.vocabulary) || day.vocabulary.length !== 18)) {
+        pushError(errors, `days[${index}].vocabulary`, "Day 1—Day 6 每天必须恰好包含 18 个新词条");
+      }
+      if (index < 6 && Array.isArray(day?.vocabulary) && day.vocabulary.length === 18) {
+        const recognition = day.vocabulary.filter((entry) => entry?.focus === "recognition").length;
+        const active = day.vocabulary.filter((entry) => entry?.focus === "active").length;
+        if (recognition !== 12 || active !== 6) pushError(errors, `days[${index}].vocabulary`, "每天必须分为 12 个阅读识别词和 6 个主动运用词");
       }
       if (Array.isArray(day?.vocabulary) && day.vocabulary.length > 0) {
         const dailySeen = new Set();

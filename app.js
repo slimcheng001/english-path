@@ -21,7 +21,7 @@ function sanitizeImport(raw){
   const out=structuredClone(initial);
   if(Number.isFinite(raw.minutes)&&raw.minutes>=0)out.minutes=Math.floor(raw.minutes);
   if(Array.isArray(raw.completed))out.completed=raw.completed.filter(x=>typeof x==="string").map(x=>x.slice(0,120)).slice(0,500);
-  if(Array.isArray(raw.dailyVocabulary))out.dailyVocabulary=raw.dailyVocabulary.filter(d=>d&&typeof d.date==="string").map(d=>({date:d.date.slice(0,10),unknown:[...new Set((Array.isArray(d.unknown)?d.unknown:[]).map(x=>String(x).trim().toLowerCase()).filter(Boolean))].slice(0,100),known:[...new Set((Array.isArray(d.known)?d.known:[]).map(x=>String(x).trim().toLowerCase()).filter(Boolean))].slice(0,100),mastered:[...new Set((Array.isArray(d.mastered)?d.mastered:[]).map(x=>String(x).trim().toLowerCase()).filter(Boolean))].slice(0,100)})).slice(-365);
+  if(Array.isArray(raw.dailyVocabulary))out.dailyVocabulary=raw.dailyVocabulary.filter(d=>d&&typeof d.date==="string").map(d=>({date:d.date.slice(0,10),unknown:[...new Set((Array.isArray(d.unknown)?d.unknown:[]).map(x=>String(x).trim().toLowerCase()).filter(Boolean))].slice(0,100),newWords:[...new Set((Array.isArray(d.newWords)?d.newWords:[]).map(x=>String(x).trim().toLowerCase()).filter(Boolean))].slice(0,100),known:[...new Set((Array.isArray(d.known)?d.known:[]).map(x=>String(x).trim().toLowerCase()).filter(Boolean))].slice(0,100),mastered:[...new Set((Array.isArray(d.mastered)?d.mastered:[]).map(x=>String(x).trim().toLowerCase()).filter(Boolean))].slice(0,100)})).slice(-365);
   if(Array.isArray(raw.vocabulary))out.vocabulary=raw.vocabulary.filter(v=>v&&typeof v==="object"&&typeof v.word==="string"&&v.word.trim()).map(v=>({
     word:String(v.word).slice(0,80),
     pos:typeof v.pos==="string"?v.pos.slice(0,40):"",

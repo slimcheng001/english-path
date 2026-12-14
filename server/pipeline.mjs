@@ -5,7 +5,7 @@ import { loadCurriculumSnapshot, historySummary } from "./curriculum.mjs";
 import { auditCandidates, summarizeAudit } from "./dedupe.mjs";
 import { validateCourse, renderCourseMarkdown } from "./schema.mjs";
 
-export const PROMPT_VERSION = "course-gen-v1";
+export const PROMPT_VERSION = "course-gen-v2";
 export const DRAFT_STATUS = {
   DRAFT: "DRAFT",
   NEEDS_REVISION: "NEEDS_REVISION",

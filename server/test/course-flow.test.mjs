@@ -16,6 +16,7 @@ test("完整课程流水线：生成 → 审核 → 发布 → 版本 → 回滚
     assert.equal(draft.week, 3);
     assert.equal(draft.payload.vocabulary.length, 108);
     assert.equal(dedupe.byStatus.NEW, 108);
+    for (const day of draft.payload.days.slice(0, 6)) assert.equal(day.vocabulary.length, 18);
     assert.equal(dedupe.byStatus.DUPLICATE, 0);
     assert.ok(draft.markdown.includes("# Day 1｜"));
     assert.ok(draft.markdown.includes("# Day 7｜"));

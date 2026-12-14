@@ -494,7 +494,7 @@
     logoutAndLeave
   };
 
-  addNav();
+  // 个人本地版不展示云端课程库与课程管理入口。
   const previousRender = window.render;
   window.render = function () {
     if (currentView === "courses") return renderReader();

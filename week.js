@@ -4,7 +4,7 @@
     {week:2,id:"EP-S1-W02",title:"校园生活与时间管理",url:"./curriculum/%E9%98%B6%E6%AE%B5%E4%B8%80%E7%AC%AC2%E5%91%A8-%E6%AD%A3%E5%BC%8F%E8%AF%BE%E7%A8%8B%E5%8C%85.md"}
   ];
   const cache = new Map();
-  let selectedCourse = 1, selectedDay = 0, loading = false, loadError = "";
+  let selectedCourse = 0, selectedDay = 0, loading = false, loadError = "";
   const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
   function inline(s){return esc(s).replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\*(.+?)\*/g,"<em>$1</em>").replace(/\x60([^\x60]+)\x60/g,"<code>$1</code>");}
   function markdown(src){
@@ -28,9 +28,24 @@
     document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view==="week"));
     shell("课程计划","YOUR PERSONAL CURRICULUM");
     const root=document.getElementById("content");
-    if(selectedDay){const c=COURSES.find(x=>x.week===selectedCourse),days=daysFor(selectedCourse),d=days.find(x=>x.day===selectedDay);if(!d){selectedDay=0;return render();}
-      const done=progress(c);root.innerHTML='<button class="back" onclick="EnglishWeek.home()">← 返回课程计划</button><div class="section-head"><div><h2>第 '+c.week+' 周 · Day '+d.day+'｜'+esc(d.title)+'</h2><p>建议按课程包顺序完成当天任务，约 90 分钟。</p></div><span class="pill '+(done.includes(d.day)?'green':'blue')+'">'+(done.includes(d.day)?'已完成':'学习中')+'</span></div><div class="card week-lesson">'+markdown(d.body)+'</div><div class="week-controls"><button class="secondary" '+(d.day===1?'disabled':'')+' onclick="EnglishWeek.open('+c.week+','+(d.day-1)+')">← 前一天</button><button class="primary" onclick="EnglishWeek.done('+c.week+','+d.day+')">'+(done.includes(d.day)?'再次确认完成':'标记当天完成')+'</button><button class="secondary" '+(d.day===7?'disabled':'')+' onclick="EnglishWeek.open('+c.week+','+(d.day+1)+')">下一天 →</button></div>';return;}
-    const cards=COURSES.map(c=>{const done=progress(c);return '<article class="card week-day"><div class="week-day-top"><span class="pill blue">第 '+c.week+' 周</span><span class="muted small">'+done.length+'/7 天</span></div><h3>'+esc(c.title)+'</h3><p class="muted small">七天完整课程 · 原创阅读 · 词汇 · 语法 · 练习 · 听说任务</p><button class="primary" onclick="EnglishWeek.select('+c.week+')">进入第 '+c.week+' 周 →</button></article>';}).join("");
+    if(selectedCourse){
+      const course=COURSES.find(x=>x.week===selectedCourse);
+      if(!cache.has(selectedCourse)){
+        root.innerHTML='<button class="back" onclick="EnglishWeek.home()">← 返回课程计划</button><div class="card"><h2>正在载入第 '+course.week+' 周课程…</h2><p class="muted">正在读取本地课程文件。</p>'+(loadError?'<p>'+esc(loadError)+'</p><button class="secondary" onclick="EnglishWeek.retry()">重新载入</button>':"")+'</div>';
+        return;
+      }
+      const days=daysFor(selectedCourse),done=progress(course);
+      if(selectedDay){
+        const d=days.find(x=>x.day===selectedDay);
+        if(!d){selectedDay=0;return render();}
+        root.innerHTML='<button class="back" onclick="EnglishWeek.select('+course.week+')">← 返回本周七天</button><div class="section-head"><div><h2>第 '+course.week+' 周 · Day '+d.day+'｜'+esc(d.title)+'</h2><p>建议按课程包顺序完成当天任务，约 90 分钟。</p></div><span class="pill '+(done.includes(d.day)?'green':'blue')+'">'+(done.includes(d.day)?'已完成':'学习中')+'</span></div><div class="card week-lesson">'+markdown(d.body)+'</div><div class="week-controls"><button class="secondary" '+(d.day===1?'disabled':'')+' onclick="EnglishWeek.open('+course.week+','+(d.day-1)+')">← 前一天</button><button class="primary" onclick="EnglishWeek.done('+course.week+','+d.day+')">'+(done.includes(d.day)?'再次确认完成':'标记当天完成')+'</button><button class="secondary" '+(d.day===7?'disabled':'')+' onclick="EnglishWeek.open('+course.week+','+(d.day+1)+')">下一天 →</button></div>';
+        return;
+      }
+      const cards=days.map(d=>'<article class="card week-day"><div class="week-day-top"><span class="pill '+(done.includes(d.day)?'green':'blue')+'">DAY '+d.day+'</span><span class="muted small">'+(done.includes(d.day)?'已完成':'待学习')+'</span></div><h3>'+esc(d.title)+'</h3><button class="primary" onclick="EnglishWeek.open('+course.week+','+d.day+')">进入 Day '+d.day+' →</button></article>').join("");
+      root.innerHTML='<button class="back" onclick="EnglishWeek.home()">← 返回课程计划</button><div class="section-head"><div><h2>第 '+course.week+' 周｜'+esc(course.title)+'</h2><p>七天完整课程 · 每天约 90 分钟 · 学习进度保存在本机</p></div><span class="pill blue">'+done.length+'/7 天</span></div><div class="week-grid">'+cards+'</div>';
+      return;
+    }
+    const cards=COURSES.map(course=>{const done=progress(course);return '<article class="card week-day"><div class="week-day-top"><span class="pill blue">第 '+course.week+' 周</span><span class="muted small">'+done.length+'/7 天</span></div><h3>'+esc(course.title)+'</h3><p class="muted small">七天完整课程 · 原创阅读 · 词汇 · 语法 · 练习 · 听说任务</p><button class="primary" onclick="EnglishWeek.select('+course.week+')">进入第 '+course.week+' 周 →</button></article>';}).join("");
     root.innerHTML='<section class="hero"><div><div class="hero-kicker">YOUR PERSONAL ENGLISH JOURNEY</div><h2>按周学习，稳步进阶。</h2><p>课程在本地读取，学习进度保存在当前设备。每周七天，先学方法，再练习、纠错和迁移。</p></div><div class="hero-stat"><strong>'+COURSES.length+'</strong><span>已完成课程包</span></div></section><div class="section-head"><div><h2>可学习课程</h2><p>已完成的课程包可以直接进入；后续周次正在补齐。</p></div></div><div class="week-grid">'+cards+'</div>'+(loadError?'<div class="card"><p>'+esc(loadError)+'</p><button class="secondary" onclick="EnglishWeek.retry()">重新载入</button></div>':"")+'<p class="source-note">目前已接入第 1、2 周完整课程。第 3—12 周完成内容审核后逐周加入，不显示空课程或虚假完成状态。</p>';
   }
   function select(week){selectedCourse=week;selectedDay=0;currentView="week";render();if(!cache.has(week))loadCourse(week);}

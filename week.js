@@ -4,7 +4,8 @@
     {week:2,id:"EP-S1-W02",title:"校园生活与时间管理",url:"./curriculum/%E9%98%B6%E6%AE%B5%E4%B8%80%E7%AC%AC2%E5%91%A8-%E6%AD%A3%E5%BC%8F%E8%AF%BE%E7%A8%8B%E5%8C%85.md"},
     {week:3,id:"EP-S1-W03",title:"信息检索与阅读方法",url:"./curriculum/%E9%98%B6%E6%AE%B5%E4%B8%80%E7%AC%AC3%E5%91%A8-%E6%AD%A3%E5%BC%8F%E8%AF%BE%E7%A8%8B%E5%8C%85.md"},
     {week:4,id:"EP-S1-W04",title:"健康饮食与环境保护",url:"./curriculum/%E9%98%B6%E6%AE%B5%E4%B8%80%E7%AC%AC4%E5%91%A8-%E6%AD%A3%E5%BC%8F%E8%AF%BE%E7%A8%8B%E5%8C%85.md"},
-    {week:5,id:"EP-S1-W05",title:"城市生活与公共服务",url:"./curriculum/%E9%98%B6%E6%AE%B5%E4%B8%80%E7%AC%AC5%E5%91%A8-%E6%AD%A3%E5%BC%8F%E8%AF%BE%E7%A8%8B%E5%8C%85.md"}
+    {week:5,id:"EP-S1-W05",title:"城市生活与公共服务",url:"./curriculum/%E9%98%B6%E6%AE%B5%E4%B8%80%E7%AC%AC5%E5%91%A8-%E6%AD%A3%E5%BC%8F%E8%AF%BE%E7%A8%8B%E5%8C%85.md"},
+    {week:6,id:"EP-S1-W06",title:"选择、观点与决策",url:"./curriculum/%E9%98%B6%E6%AE%B5%E4%B8%80%E7%AC%AC6%E5%91%A8-%E6%AD%A3%E5%BC%8F%E8%AF%BE%E7%A8%8B%E5%8C%85.md"}
   ];
   const cache = new Map();
   let selectedCourse = 0, selectedDay = 0, loading = false, loadError = "";

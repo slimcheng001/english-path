@@ -7,7 +7,7 @@ test("完整课程流水线：生成 → 审核 → 发布 → 版本 → 回滚
   try {
     const token = await bootstrapOwner(server);
 
-    const generated = await server.request("POST", "/api/courses/generate", { token, body: {} });
+    const generated = await server.request("POST", "/api/courses/generate", { token, body: { week: 3 } });
     assert.equal(generated.status, 201, JSON.stringify(generated.body).slice(0, 500));
     const { draft, validation, dedupe, status } = generated.body;
     assert.equal(status, "REVIEW");

@@ -9,6 +9,12 @@ test("mock 生成的课程能通过结构校验", async () => {
   const course = await generateMockCourseText(3);
   const result = validateCourse(course, META);
   assert.equal(result.ok, true, JSON.stringify(result.errors).slice(0, 800));
+  assert.equal(course.vocabulary.length, 108);
+  for (const day of course.days.slice(0, 6)) {
+    assert.equal(day.vocabulary.length, 18);
+    assert.equal(day.vocabulary.filter((entry) => entry.focus === "recognition").length, 12);
+    assert.equal(day.vocabulary.filter((entry) => entry.focus === "active").length, 6);
+  }
   assert.equal(result.errors.length, 0);
 });
 

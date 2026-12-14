@@ -40,11 +40,18 @@ function pickVocabulary(count, banned) {
     if (banned.has(entry[0].toLowerCase())) continue;
     picked.push(entry);
   }
+  let index = 1;
+  while (picked.length < count) {
+    const word = `mockcandidate${String(index).padStart(3, "0")}`;
+    index += 1;
+    if (banned.has(word) || picked.some((entry) => entry[0] === word)) continue;
+    picked.push([word, "n.", "测试占位词条（仅测试）", "test-only placeholder", "This placeholder is used only to test the course pipeline."]);
+  }
   return picked;
 }
 
 function buildMockCourse({ week, courseId, bannedWords, vocabulary }) {
-  const words = pickVocabulary(25, bannedWords).map(([word, pos, meaning, phrase, example]) => ({
+  const words = pickVocabulary(108, bannedWords).map(([word, pos, meaning, phrase, example]) => ({
     word,
     pos,
     meaning,
@@ -53,7 +60,7 @@ function buildMockCourse({ week, courseId, bannedWords, vocabulary }) {
   }));
   const days = [];
   for (let day = 1; day <= 7; day += 1) {
-    const dayWords = day <= 5 ? words.slice((day - 1) * 5, day * 5) : words.slice(0, 5);
+    const dayWords = day <= 6 ? words.slice((day - 1) * 18, day * 18) : words.slice(0, 18);
     days.push({
       day,
       title: day <= 5 ? `Technology, Information and Judgment (Day ${day})` : day === 6 ? "Weekly Review and Transfer" : "Weekly Test and Reflection",
@@ -133,7 +140,7 @@ function buildMockCourse({ week, courseId, bannedWords, vocabulary }) {
     difficulty: "四级基础至标准四级过渡",
     estimatedMinutes: 90,
     weeklyGoals: [
-      "掌握本周 25 个核心新词，并能在语境中理解搭配",
+      "掌握本周 108 个候选词条，并区分阅读识别词与主动运用词",
       "理解情态动词表能力、许可、可能、义务的用法",
       "能判断信息来源是否可靠，并说明理由"
     ],

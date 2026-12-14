@@ -12,7 +12,7 @@ function pushError(errors, path, message) {
  * 校验 AI 生成的课程 JSON。
  * 目标是「结构可渲染 + 答案是自洽的」，不判断教学内容质量（那需要人工审核）。
  */
-export function validateCourse(course, { expectedWeek, expectedCourseId, minCoreWords = 20 } = {}) {
+export function validateCourse(course, { expectedWeek, expectedCourseId, minCoreWords = 108 } = {}) {
   const errors = [];
   const warnings = [];
 

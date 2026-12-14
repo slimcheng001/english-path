@@ -14,8 +14,8 @@ test("完整课程流水线：生成 → 审核 → 发布 → 版本 → 回滚
     assert.equal(validation.ok, true);
     assert.equal(draft.courseId, "EP-S1-W03");
     assert.equal(draft.week, 3);
-    assert.equal(draft.payload.vocabulary.length, 25);
-    assert.equal(dedupe.byStatus.NEW, 25);
+    assert.equal(draft.payload.vocabulary.length, 108);
+    assert.equal(dedupe.byStatus.NEW, 108);
     assert.equal(dedupe.byStatus.DUPLICATE, 0);
     assert.ok(draft.markdown.includes("# Day 1｜"));
     assert.ok(draft.markdown.includes("# Day 7｜"));
@@ -153,7 +153,7 @@ test("草稿可以按审核意见修订，且不会自动批准", async () => {
 
     const revised = await server.request("POST", `/api/courses/drafts/${draftId}/revise`, {
       token,
-      body: { feedback: "请补齐七天结构与 25 个核心新词，每题都要有答案和解析" }
+      body: { feedback: "请补齐七天结构与 108 个核心候选词（每日 18 个），每题都要有答案和解析" }
     });
     assert.equal(revised.status, 200);
     assert.equal(revised.body.status, "REVIEW");

@@ -51,6 +51,9 @@ export function validateCourse(course, { expectedWeek, expectedCourseId, minCore
       pushError(errors, "vocabulary", `核心新词至少 ${minCoreWords} 个，当前 ${course.vocabulary.length} 个`);
     }
     const seen = new Set();
+    const recognitionTotal = course.vocabulary.filter((entry) => entry?.focus === "recognition").length;
+    const activeTotal = course.vocabulary.filter((entry) => entry?.focus === "active").length;
+    if (recognitionTotal !== 72 || activeTotal !== 36) pushError(errors, "vocabulary", "全周必须有 72 个阅读识别词和 36 个主动运用词");
     course.vocabulary.forEach((entry, index) => {
       const path = `vocabulary[${index}]`;
       if (!isNonEmptyString(entry?.word, 2)) {
@@ -66,6 +69,8 @@ export function validateCourse(course, { expectedWeek, expectedCourseId, minCore
     });
   }
 
+  const courseVocabulary = new Set((Array.isArray(course.vocabulary) ? course.vocabulary : []).map((entry) => String(entry?.word || "").trim().toLowerCase()).filter(Boolean));
+  const scheduledVocabulary = new Set();
   if (!Array.isArray(course.days) || course.days.length !== 7) {
     pushError(errors, "days", "必须包含 Day 1—Day 7 共 7 天");
   } else {
@@ -90,6 +95,9 @@ export function validateCourse(course, { expectedWeek, expectedCourseId, minCore
           if (!key) pushError(errors, `days[${index}].vocabulary[${wordIndex}].word`, "当天词汇缺少 word");
           else if (dailySeen.has(key)) pushError(errors, `days[${index}].vocabulary[${wordIndex}].word`, "当天词汇重复");
           else dailySeen.add(key);
+          if (key && !courseVocabulary.has(key)) pushError(errors, `days[${index}].vocabulary[${wordIndex}].word`, "当天词汇必须存在于全周词汇总表");
+          if (index < 6 && key && scheduledVocabulary.has(key)) pushError(errors, `days[${index}].vocabulary[${wordIndex}].word`, "新词不得在不同学习日重复分配");
+          if (index < 6 && key) scheduledVocabulary.add(key);
         });
       }
 

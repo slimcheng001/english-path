@@ -75,6 +75,19 @@ export function validateCourse(course, { expectedWeek, expectedCourseId, minCore
       if (day?.day !== expectedDay) pushError(errors, `${path}.day`, `第 ${index + 1} 个元素应为 Day ${expectedDay}`);
       if (!isNonEmptyString(day?.title, 3)) pushError(errors, `${path}.title`, "缺少当天标题");
 
+      if (index < 6 && (!Array.isArray(day?.vocabulary) || day.vocabulary.length < 18)) {
+        pushError(errors, `days[${index}].vocabulary`, "Day 1—Day 6 每天必须至少包含 18 个新词条");
+      }
+      if (Array.isArray(day?.vocabulary) && day.vocabulary.length > 0) {
+        const dailySeen = new Set();
+        day.vocabulary.forEach((entry, wordIndex) => {
+          const key = String(entry?.word || "").trim().toLowerCase();
+          if (!key) pushError(errors, `days[${index}].vocabulary[${wordIndex}].word`, "当天词汇缺少 word");
+          else if (dailySeen.has(key)) pushError(errors, `days[${index}].vocabulary[${wordIndex}].word`, "当天词汇重复");
+          else dailySeen.add(key);
+        });
+      }
+
       const reading = day?.reading;
       if (!reading || !isNonEmptyString(reading.text, 120)) {
         pushError(errors, `${path}.reading.text`, "阅读正文至少 120 个字符");

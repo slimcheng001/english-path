@@ -1,7 +1,8 @@
-const CACHE = "english-path-v14";
+const CACHE = "english-path-v15";
 const COURSE = "./curriculum/%E9%98%B6%E6%AE%B5%E4%B8%80%E7%AC%AC1%E5%91%A8-%E6%AD%A3%E5%BC%8F%E8%AF%BE%E7%A8%8B%E5%8C%85.md";
 const COURSE_2 = "./curriculum/%E9%98%B6%E6%AE%B5%E4%B8%80%E7%AC%AC2%E5%91%A8-%E6%AD%A3%E5%BC%8F%E8%AF%BE%E7%A8%8B%E5%8C%85.md";
 const COURSE_3 = "./curriculum/%E9%98%B6%E6%AE%B5%E4%B8%80%E7%AC%AC3%E5%91%A8-%E6%AD%A3%E5%BC%8F%E8%AF%BE%E7%A8%8B%E5%8C%85.md";
+const COURSE_4 = "./curriculum/%E9%98%B6%E6%AE%B5%E4%B8%80%E7%AC%AC4%E5%91%A8-%E6%AD%A3%E5%BC%8F%E8%AF%BE%E7%A8%8B%E5%8C%85.md";
 const SHELL = [
   "./",
   "./index.html",
@@ -14,7 +15,8 @@ const SHELL = [
   "./icons/icon-512.png",
   COURSE,
   COURSE_2,
-  COURSE_3
+  COURSE_3,
+  COURSE_4
 ];
 
 self.addEventListener("install", event => {

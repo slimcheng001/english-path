@@ -57,6 +57,6 @@
   window.EnglishWeek={home,select,open,done,retry,markdown};
   addNav();
   const originalRender=window.render;window.render=function(){if(currentView==="week"){render();return;}originalRender();};
-  const originalGo=window.go;window.go=function(view){if(view==="week"){currentView="week";selectedDay=0;render();return;}originalGo(view);};
-  const nav=document.getElementById("nav");nav?.addEventListener("click",e=>{const b=e.target.closest('[data-view="week"]');if(b){currentView="week";selectedDay=0;render();}});
+  const originalGo=window.go;window.go=function(view){if(view==="week"){currentView="week";selectedCourse=0;selectedDay=0;render();return;}originalGo(view);};
+  const nav=document.getElementById("nav");nav?.addEventListener("click",e=>{const b=e.target.closest('[data-view="week"]');if(b){currentView="week";selectedCourse=0;selectedDay=0;render();}});
 })();

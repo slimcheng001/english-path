@@ -1,35 +1,40 @@
 # English Path — Agent Instructions
 
-You are working in the English Path repository. Read this file before making changes.
+本仓库是用户个人使用的英语学习工具，不是多人 SaaS 产品。开始修改前先读本文件。
 
-## Required context
-- Read `README.md`.
-- Read `docs/AI接续与DeepSeek-Harness开发手册.md`.
-- Read `curriculum/system/01-课程生产手册.md` through `08-DeepSeek下一周课程生成提示词.md` (verify exact filenames).
-- Read `curriculum/system/04-长期路线图与课程目录.md`, `05-课程进度总表.md`, and `curriculum/vocabulary/核心词汇总表.md`.
-- Read the latest relevant course package and inspect the actual source code before changing implementation.
+## 产品边界（最高优先级）
+1. 只服务一个学习者：用户本人。
+2. 核心形态是静态网页/PWA + 本地学习数据；离线时也能打开已缓存课程、练习和复习。
+3. 不新增多人注册登录、角色权限、团队协作、云端用户档案同步、运营后台、订阅计费或复杂发布系统。
+4. 不为“架构完整”增加服务器、数据库、微服务或持续运维成本。
+5. AI 是可选辅助：解释难句、批改作文/口语文本、生成额外练习；AI 不可用时基础课程照常使用。
+6. 不擅自购买、升级、重装或删除用户唯一的云服务器。
+7. 用户主要使用手机；操作步骤应简短、可复制，不假设用户有电脑。
 
-## Project invariants
-1. Preserve user changes; inspect git status before editing.
-2. Never claim a feature is deployed, tested, approved, or online without direct evidence.
-3. Keep course content, vocabulary ledger, learner profile, progress ledger, and website behavior consistent.
-4. Before creating a new week's course, scan the full history of course packages and the global vocabulary ledger. Check lemmas, inflections, derivations, and word families. Do not count old review words as new core vocabulary.
-5. AI-generated courses remain drafts until validated and explicitly approved by the user.
-6. Never execute AI-generated HTML/JavaScript. Treat generated content as untrusted data and escape it.
-7. Never commit API keys, passwords, tokens, SSH keys, private learner records, or production secrets. Keep secrets server-side.
-8. Do not deploy a public production API on end-of-life CentOS 7; plan migration to a supported OS.
-9. Static learning materials must remain usable if the AI provider is unavailable.
-10. Prefer small, testable changes. Run relevant tests and update documentation/status after implementation.
+## 核心学习功能
+- 完成第 1—12 周个人课程内容，先确保第 1 周可完整学习，再逐周推进。
+- 词汇融入原创文章、搭配、语境理解和复现；新词生成前必须检查全部历史课程和核心词汇表，严格去重。
+- 长难句先教通用方法，再示范主句、从句、修饰语和意群，之后才安排练习。
+- 每日流程：学习目标 → 教学讲解 → 示例 → 引导练习 → 独立检测 → 详细纠错 → 复习安排。
+- 本地保存学习进度、词汇状态、错题和复习计划；支持 JSON 导出与恢复。
+- 本地存储失败时明确提示，不得静默丢失学习记录。
 
-## Backend architecture goals
-- Mobile-first static/front-end client calls only the English Path backend.
-- Backend authenticates users, persists progress/course versions, applies quotas/rate limits, and calls a replaceable model-provider adapter.
-- DeepSeek API credentials exist only in server-side secret configuration.
-- Course pipeline: generate -> schema validation -> historical vocabulary audit -> draft preview -> explicit user approval -> publish immutable version -> rollback support.
-- Keep logs redacted; add HTTPS, backups, budget caps, timeouts, and request validation.
+## AI 与密钥
+- AI 必须可关闭、可替换、可选用；不能成为课程访问或学习记录保存的前置条件。
+- 不得把 API Key 写入 Git、静态前端源码、localStorage 或日志。
+- 需要真实模型调用时，先评估最简单且安全的单用户方案；没有安全代理时，先提供复制文本到 AI 的轻量工作流，不要为了接 API 引入一整套多人后端。
+- AI 输出作为不可信内容处理，不执行模型生成的 HTML/JavaScript。
+- AI 生成的新课程先作为草稿；完成全历史词汇去重和内容检查后，仍需用户确认才替换正式课程。
 
-## User collaboration
-The user primarily operates from a phone. Give short, copyable steps and explain where to run them. Never ask for passwords, API keys, private keys, or verification codes in chat. Before destructive operations, firewall changes, production restarts, or publishing, explain impact and ask for explicit approval.
+## 数据与代码安全
+- 修改前检查 git status、当前分支和最近提交，保护用户已有改动。
+- 不得删除或重置用户学习数据。
+- localStorage 到 IndexedDB 的迁移必须先备份、校验、幂等迁移和回滚；没有明确收益时不迁移。
+- 不得将私人学习记录、密钥、密码、令牌或数据库文件提交到仓库。
+- 不把“代码存在”写成“已部署/已验证”；每项状态要有真实测试证据。
 
-## Completion report
-State changed files, actual tests and outputs, what remains unverified, security risks, and the next smallest action. Do not overstate progress.
+## 开发方式
+- 优先修复实际影响学习的 bug 和手机体验。
+- 每次只做小而完整的功能，运行适用测试。
+- 不为抽象扩展性提前开发多人、同步、微服务或管理后台。
+- 每次结束更新 README/进度说明，报告修改、测试结果和未验证事项。
